@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Harbour LMS{% endblock %}
+{% block content %}
+<style>
+    .dash { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --blue: #2563eb; color: var(--ink); font-size: 14px; }
+    .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    .dash-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
+    .dash-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .dash-links a { margin-left: 16px; color: var(--blue); font-weight: 600; font-size: 13px; text-decoration: none; }
+    .dash-links a:hover { text-decoration: underline; }
+    .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .dash-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .dash-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .dash-value { margin-top: 6px; font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .dash-note { font-size: 12px; color: var(--muted); }
+    .dash-value + .dash-note { margin-top: 6px; }
+    .dash-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+    .dash-title h2 { margin: 0; font-size: 15px; }
+    .dash-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+    .dash-track { display: flex; align-items: flex-end; justify-content: center; height: 84px; border-bottom: 1px solid var(--line); }
+    .dash-bar { width: min(56px, 62%); min-height: 3px; background: #c7d8f5; border-radius: 4px 4px 0 0; }
+    .dash-day.is-today .dash-bar { background: var(--blue); }
+    .dash-day.is-today .dash-dow { color: var(--blue); font-weight: 700; }
+    .dash-count { margin-top: 8px; text-align: center; font-size: 12px; font-weight: 700; }
+    .dash-dow { text-align: center; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+    .dash-row { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .dash-row { grid-template-columns: 1fr; } }
+    .dash-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .dash-table th { padding: 0 10px 9px 0; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+    .dash-table td { padding: 9px 10px 9px 0; border-bottom: 1px solid #f1f5f9; }
+    .dash-table tr:last-child td { border-bottom: 0; }
+    .dash-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #334155; }
+    .dash-feed { list-style: none; margin: 0; padding: 0; }
+    .dash-feed li { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+    .dash-feed li:last-child { border-bottom: 0; }
+    .dash-dot { flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: #bfd2f5; }
+    .dash-when { margin-top: 2px; font-size: 11px; color: var(--muted); }
+    .dash-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .dash-badge.s-requested { background: #eef2f7; color: #475569; }
+    .dash-badge.s-confirmed { background: #dbeafe; color: #1d4ed8; }
+    .dash-badge.s-checked_in { background: #fef3c7; color: #b45309; }
+    .dash-badge.s-in_service { background: #ede9fe; color: #6d28d9; }
+    .dash-badge.s-completed { background: #dcfce7; color: #15803d; }
+    .dash-badge.s-cancelled { background: #e2e8f0; color: #475569; }
+    .dash-badge.s-no_show { background: #fee2e2; color: #b91c1c; }
+</style>
+<div class="dash">
+    <div class="dash-head">
+        <div>
+            <h1>Operations dashboard</h1>
+            <p>{{ today_label }} · Harbour LMS</p>
+        </div>
+        <div class="dash-links">
+            <a href="/queue">Queue board</a>
+            <a href="/appointments">Appointments</a>
+            <a href="/reports">Reports</a>
+        </div>
+    </div>
+
+    <div class="dash-grid">
+        {% for metric in metrics %}
+        <div class="dash-card">
+            <div class="dash-label">{{ metric.label }}</div>
+            <div class="dash-value">{{ metric.value }}</div>
+            <div class="dash-note">{{ metric.note }}</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="dash-card" style="margin-bottom: 14px">
+        <div class="dash-title">
+            <h2>Bookings, last seven days</h2>
+            <span class="dash-note">Busiest day: {{ peak }}</span>
+        </div>
+        <div class="dash-week">
+            {% for point in week %}
+            <div class="dash-day{% if point.today %} is-today{% endif %}">
+                <div class="dash-track"><div class="dash-bar" style="height: {{ point.pct }}%"></div></div>
+                <div class="dash-count">{{ point.total }}</div>
+                <div class="dash-dow">{{ point.label }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="dash-row">
+        <div class="dash-card">
+            <div class="dash-title"><h2>Today's schedule</h2><a class="dash-note" href="/appointments">View all</a></div>
+            <table class="dash-table">
+                <thead>
+                    <tr><th>Time</th><th>Reference</th><th>Company</th><th>Plate</th><th>Dock</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    {% for job in schedule %}
+                    <tr>
+                        <td class="dash-mono">{{ job.slot_start[11:16] }}</td>
+                        <td class="dash-mono">{{ job.ref }}</td>
+                        <td>{{ job.company }}</td>
+                        <td class="dash-mono">{{ job.plate }}</td>
+                        <td>{{ job.dock or "—" }}</td>
+                        <td><span class="dash-badge s-{{ job.status|lower }}">{{ job.status|replace('_', ' ')|title }}</span></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="dash-note">No appointments are booked for today.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="dash-card">
+            <div class="dash-title"><h2>Recent activity</h2></div>
+            <ul class="dash-feed">
+                {% for event in events %}
+                <li>
+                    <span class="dash-dot"></span>
+                    <div>
+                        <strong>{{ event.action|replace('_', ' ')|title }}</strong>
+                        <span class="dash-note">{{ event.entity }} #{{ event.entity_id }}</span>
+                        <div class="dash-when">{{ event.actor }} · {{ event.ts }}</div>
+                    </div>
+                </li>
+                {% else %}
+                <li class="dash-note">No events recorded yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

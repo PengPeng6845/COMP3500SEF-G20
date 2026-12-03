@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Reports · Harbour LMS{% endblock %}
+{% block content %}
+<style>
+    .rp { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --blue: #2563eb; color: var(--ink); font-size: 14px; }
+    .rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    .rp-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
+    .rp-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .rp-links a { margin-left: 16px; color: var(--blue); font-weight: 600; font-size: 13px; text-decoration: none; }
+    .rp-links a:hover { text-decoration: underline; }
+    .rp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .rp-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .rp-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .rp-value { margin-top: 6px; font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .rp-value small { font-size: 14px; font-weight: 600; color: var(--muted); }
+    .rp-note { font-size: 12px; color: var(--muted); }
+    .rp-value + .rp-note { margin-top: 6px; }
+    .rp-title { margin-bottom: 14px; }
+    .rp-title h2 { margin: 0; font-size: 15px; }
+    .rp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .rp-row { grid-template-columns: 1fr; } }
+    .rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .rp-table th { padding: 0 10px 9px 0; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+    .rp-table td { padding: 10px 10px 10px 0; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .rp-table tr:last-child td { border-bottom: 0; }
+    .rp-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .rp-table th.rp-num { text-align: right; }
+    .rp-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #334155; }
+    .rp-bar { height: 8px; border-radius: 999px; background: #f1f5f9; overflow: hidden; min-width: 68px; }
+    .rp-bar span { display: block; height: 100%; border-radius: 999px; background: var(--blue); }
+    .rp-share { display: flex; align-items: center; gap: 10px; }
+    .rp-share b { font-size: 12px; font-weight: 700; min-width: 34px; }
+    .rp-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .rp-badge.s-requested { background: #eef2f7; color: #475569; }
+    .rp-badge.s-confirmed { background: #dbeafe; color: #1d4ed8; }
+    .rp-badge.s-checked_in { background: #fef3c7; color: #b45309; }
+    .rp-badge.s-in_service { background: #ede9fe; color: #6d28d9; }
+    .rp-badge.s-completed { background: #dcfce7; color: #15803d; }
+    .rp-badge.s-cancelled { background: #e2e8f0; color: #475569; }
+    .rp-badge.s-no_show { background: #fee2e2; color: #b91c1c; }
+    .rp-foot { margin: 16px 0 0; font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+<div class="rp">
+    <div class="rp-head">
+        <div>
+            <h1>Reports</h1>
+            <p>Every figure is calculated from appointment, queue and event records.</p>
+        </div>
+        <div class="rp-links">
+            <a href="/">Dashboard</a>
+            <a href="/appointments">Appointments</a>
+            <a href="/queue">Queue board</a>
+        </div>
+    </div>
+
+    <div class="rp-grid">
+        <div class="rp-card">
+            <div class="rp-label">Total appointments</div>
+            <div class="rp-value">{{ total }}</div>
+            <div class="rp-note">All records in the system</div>
+        </div>
+        <div class="rp-card">
+            <div class="rp-label">Completion rate</div>
+            <div class="rp-value">{{ completion }}%</div>
+            <div class="rp-note">{{ completed }} of {{ total }} appointments completed</div>
+        </div>
+        <div class="rp-card">
+            <div class="rp-label">Average queue wait</div>
+            <div class="rp-value">{% if avg_wait is not none %}{{ avg_wait }}<small> min</small>{% else %}—{% endif %}</div>
+            <div class="rp-note">Check-in to start of service</div>
+        </div>
+    </div>
+
+    <div class="rp-row">
+        <div class="rp-card">
+            <div class="rp-title"><h2>Appointments by status</h2></div>
+            <table class="rp-table">
+                <thead>
+                    <tr><th>Status</th><th class="rp-num">Count</th><th>Share</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in statuses %}
+                    <tr>
+                        <td><span class="rp-badge s-{{ row.key|lower }}">{{ row.key|replace('_', ' ')|title }}</span></td>
+                        <td class="rp-num">{{ row.total }}</td>
+                        <td>
+                            <div class="rp-share">
+                                <div class="rp-bar"><span style="width: {{ row.share }}%"></span></div>
+                                <b>{{ row.share }}%</b>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="rp-card">
+            <div class="rp-title"><h2>Warehouse performance</h2></div>
+            <table class="rp-table">
+                <thead>
+                    <tr><th>Warehouse</th><th class="rp-num">Bookings</th><th>Completion</th><th class="rp-num">Avg wait</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in warehouses %}
+                    <tr>
+                        <td><span class="rp-code">{{ row.code }}</span> <span class="rp-note">{{ row.name }}</span></td>
+                        <td class="rp-num">{{ row.total }}</td>
+                        <td>
+                            <div class="rp-share">
+                                <div class="rp-bar"><span style="width: {{ row.share }}%"></span></div>
+                                <b>{{ row.share }}%</b>
+                            </div>
+                        </td>
+                        <td class="rp-num">{% if row.wait is not none %}{{ row.wait }} min{% else %}—{% endif %}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="rp-note">No warehouses have been set up yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p class="rp-foot">
+        Completion rate counts COMPLETED appointments against all appointments in scope. Average wait measures the time between check-in and the start of service, in minutes.
+        An appointment is on time when it is completed no later than its slot end plus a 15-minute grace period.
+    </p>
+</div>
+{% endblock %}
