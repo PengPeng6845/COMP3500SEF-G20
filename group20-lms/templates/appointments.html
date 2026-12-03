@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Appointments{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Appointments</h1>
+    <p class="muted">{{ appointments|length }} appointment(s) match the current filter.</p>
+  </div>
+</header>
+
+<form class="filters" method="get" action="{{ url_for('appointments.index') }}">
+  <label class="field">
+    <span>Status</span>
+    <select name="status">
+      <option value="">All statuses</option>
+      {% for value in statuses %}
+      <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ value.replace('_', ' ').title() }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="field grow">
+    <span>Keyword</span>
+    <input type="search" name="q" value="{{ keyword }}" placeholder="Reference, company or plate">
+  </label>
+  <div class="filter-actions">
+    <button class="btn" type="submit">Apply</button>
+    <a class="btn ghost" href="{{ url_for('appointments.index') }}">Reset</a>
+  </div>
+</form>
+
+{% if appointments %}
+<div class="card table-card">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Reference</th>
+        <th>Client</th>
+        <th>Plate</th>
+        <th>Service</th>
+        <th>Slot</th>
+        <th>Dock</th>
+        <th>Status</th>
+        <th class="right">Detail</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in appointments %}
+      <tr>
+        <td><a class="ref" href="{{ url_for('appointments.detail', appointment_id=item['id']) }}">{{ item['ref'] }}</a></td>
+        <td>
+          <strong>{{ item['company'] }}</strong>
+          <span class="sub">{{ item['client_name'] }}</span>
+        </td>
+        <td class="mono">{{ item['plate'] }}</td>
+        <td>{{ item['service_name'] }}</td>
+        <td class="mono">{{ item['slot_start'] }}<span class="sub">{{ item['slot_end'] }}</span></td>
+        <td class="mono">{{ item['dock_code'] or 'Unassigned' }}</td>
+        <td>
+          <span class="badge {{ status_classes.get(item['status'], 'pending') }}">{{ item['status'].replace('_', ' ').title() }}</span>
+        </td>
+        <td class="right"><a class="link" href="{{ url_for('appointments.detail', appointment_id=item['id']) }}">Open</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No appointments found</h2>
+  <p>Adjust the status filter or the keyword and try again.</p>
+</div>
+{% endif %}
+{% endblock %}

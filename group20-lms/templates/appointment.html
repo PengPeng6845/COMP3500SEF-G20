@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}{{ appointment['ref'] }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="crumbs"><a href="{{ url_for('appointments.index') }}">Appointments</a> / {{ appointment['ref'] }}</p>
+    <h1>
+      {{ appointment['ref'] }}
+      <span class="badge {{ status_classes.get(appointment['status'], 'pending') }}">{{ appointment['status'].replace('_', ' ').title() }}</span>
+    </h1>
+    <p class="muted">{{ appointment['company'] }} &middot; {{ appointment['service_name'] }}</p>
+  </div>
+</header>
+
+<div class="grid-two">
+  <section class="card">
+    <h2>Booking details</h2>
+    <dl class="details">
+      <dt>Client</dt>
+      <dd>{{ appointment['client_name'] }}</dd>
+      <dt>Company</dt>
+      <dd>{{ appointment['company'] }}</dd>
+      <dt>Contact</dt>
+      <dd>{{ appointment['contact'] }}{% if appointment['client_phone'] %} &middot; {{ appointment['client_phone'] }}{% endif %}</dd>
+      <dt>Plate</dt>
+      <dd class="mono">{{ appointment['plate'] }}</dd>
+      <dt>Service</dt>
+      <dd>{{ appointment['service_name'] }} ({{ appointment['service_dock_type'] }}, {{ appointment['duration_min'] }} min)</dd>
+      <dt>Dock</dt>
+      <dd>{{ appointment['dock_code'] or 'Unassigned' }}</dd>
+      <dt>Slot</dt>
+      <dd class="mono">{{ appointment['slot_start'] }} &rarr; {{ appointment['slot_end'] }}</dd>
+      <dt>Route</dt>
+      <dd>{{ appointment['origin'] }} &rarr; {{ appointment['destination'] }}</dd>
+      <dt>Weight</dt>
+      <dd>{{ "%.1f"|format(appointment['weight_kg']) }} kg</dd>
+      <dt>Fee</dt>
+      <dd>HKD {{ "%.2f"|format(appointment['fee']) }}</dd>
+      <dt>Note</dt>
+      <dd>{{ appointment['note'] or 'None' }}</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>Status actions</h2>
+    {% if actions %}
+    <div class="action-row">
+      {% for action, label in actions %}
+      <form method="post" action="{{ url_for('appointments.act', appointment_id=appointment['id'], action=action) }}">
+        <button class="btn {{ 'danger' if action in ('cancel', 'noshow') else '' }}" type="submit">{{ label }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">This appointment is in a final state. No further status action is available.</p>
+    {% endif %}
+
+    <h3>Dock assignment</h3>
+    {% if dock_editable %}
+    <form class="dock-form" method="post" action="{{ url_for('appointments.act', appointment_id=appointment['id'], action='dock') }}">
+      <select name="dock_id">
+        {% for dock in docks %}
+        <option value="{{ dock['id'] }}" {% if dock['id'] == appointment['dock_id'] %}selected{% endif %}>
+          {{ dock['code'] }} &middot; {{ dock['dock_type'] }} &middot; {{ dock['status'].title() }}
+        </option>
+        {% endfor %}
+      </select>
+      <button class="btn ghost" type="submit">Assign dock</button>
+    </form>
+    {% else %}
+    <p class="muted">The dock is locked once the vehicle is checked in or in service.</p>
+    {% endif %}
+
+    <h3>Queue ticket</h3>
+    {% if ticket %}
+    <dl class="details compact">
+      <dt>Number</dt>
+      <dd class="mono">{{ ticket['number'] }}</dd>
+      <dt>Status</dt>
+      <dd><span class="badge {{ status_classes.get(ticket['status'], 'pending') }}">{{ ticket['status'].replace('_', ' ').title() }}</span></dd>
+      <dt>Issued</dt>
+      <dd class="mono">{{ ticket['issued_at'] }}</dd>
+      <dt>Called</dt>
+      <dd class="mono">{{ ticket['called_at'] or 'Not called' }}</dd>
+      <dt>Started</dt>
+      <dd class="mono">{{ ticket['started_at'] or 'Not started' }}</dd>
+      <dt>Closed</dt>
+      <dd class="mono">{{ ticket['closed_at'] or 'Open' }}</dd>
+    </dl>
+    {% else %}
+    <p class="muted">No queue ticket has been issued for this appointment.</p>
+    {% endif %}
+
+    <h3>Timestamps</h3>
+    <dl class="details compact">
+      <dt>Created</dt>
+      <dd class="mono">{{ appointment['created_at'] }}</dd>
+      <dt>Checked in</dt>
+      <dd class="mono">{{ appointment['checked_in_at'] or 'Not checked in' }}</dd>
+      <dt>Completed</dt>
+      <dd class="mono">{{ appointment['completed_at'] or 'Not completed' }}</dd>
+    </dl>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Audit trail</h2>
+  {% if events %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>Action</th>
+        <th>Actor</th>
+        <th>Note</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for event in events %}
+      <tr>
+        <td class="mono">{{ event['ts'] }}</td>
+        <td>
+          <span class="badge {{ status_classes.get(event['action'], 'pending') }}">{{ event['action'].replace('_', ' ').title() }}</span>
+        </td>
+        <td>{{ event['actor'] }}</td>
+        <td class="muted">{{ event['note'] or '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No audit event has been recorded for this appointment.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Notifications</h2>
+  {% if notifications %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Sent at</th>
+        <th>Kind</th>
+        <th>Channel</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for notice in notifications %}
+      <tr>
+        <td class="mono">{{ notice['sent_at'] }}</td>
+        <td>{{ notice['kind'].replace('_', ' ').title() }}</td>
+        <td>{{ notice['channel'] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No notification has been sent for this appointment.</p>
+  {% endif %}
+</section>
+{% endblock %}
