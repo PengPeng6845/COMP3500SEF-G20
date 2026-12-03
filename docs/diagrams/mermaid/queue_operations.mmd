@@ -1,0 +1,16 @@
+flowchart TD
+    S([Start]) --> G1["Vehicle arrives at gate<br/>Operator enters plate or reference"]
+    G1 --> D1{"Valid appointment?"}
+    D1 -->|"no"| R1["Reject: no valid appointment<br/>no record written"]
+    R1 --> E([End])
+    D1 -->|"yes"| G2["Generate queue ticket<br/>Number = QMMDD-NN, Status = WAITING<br/>shown in Waiting column"]
+    G2 --> D2{"Operator action"}
+    D2 -->|"Skip"| S1["Ticket = SKIPPED<br/>send NO_SHOW_WARNING"]
+    S1 --> E
+    D2 -->|"Call Next"| C1["Earliest WAITING ticket<br/>Ticket = CALLED, notification sent<br/>shown in Called column"]
+    C1 --> D3{"Dock assigned?"}
+    D3 -->|"no"| D4["Assign dock first"]
+    D4 -.-> D3
+    D3 -->|"yes"| W1["Operator starts work<br/>Ticket = IN_SERVICE, Dock = BUSY<br/>shown in In Service column"]
+    W1 --> W3["Operator completes work<br/>Ticket = DONE, Dock = FREE, removed from board"]
+    W3 --> E

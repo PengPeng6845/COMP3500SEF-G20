@@ -1,0 +1,36 @@
+sequenceDiagram
+    actor Operator
+    participant Route as Flask Route
+    participant Domain as Domain Logic
+    participant DB as Database
+
+    Operator->>Route: POST /appointments/:id/checkin
+    activate Route
+    Route->>DB: BEGIN TRANSACTION
+    activate DB
+    Route->>DB: SELECT * FROM appointments WHERE id = ?
+    DB-->>Route: appointment row
+    Route->>Domain: validate_checkin(appointment)
+    activate Domain
+    Domain-->>Route: validation result
+    deactivate Domain
+
+    alt status not REQUESTED or CONFIRMED
+        Route-->>Operator: Error: Invalid status
+    else valid status
+        Route->>DB: UPDATE appointments SET status='CHECKED_IN', checked_in_at=?
+        Route->>Domain: generate_queue_number(today)
+        activate Domain
+        Domain->>DB: SELECT COUNT(*) FROM queue_tickets WHERE number LIKE ?
+        DB-->>Domain: count
+        Domain-->>Route: queue_number
+        deactivate Domain
+        Route->>DB: INSERT INTO queue_tickets (...)
+        Route->>DB: INSERT INTO events (...)
+        Route->>DB: COMMIT TRANSACTION
+        DB-->>Route: success
+        Route-->>Operator: Success: Ticket issued
+    end
+
+    deactivate DB
+    deactivate Route

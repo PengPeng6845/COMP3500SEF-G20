@@ -1,0 +1,122 @@
+@startuml appointment_status_flow
+!theme plain
+skinparam backgroundColor white
+skinparam state {
+    BackgroundColor<<terminal>> LightGray
+    BorderColor Black
+    ArrowColor Black
+}
+
+title Appointment Status Flow
+
+[*] --> REQUESTED : Create booking
+
+REQUESTED --> CONFIRMED : Operator confirms
+REQUESTED --> CANCELLED : Cancel before confirmation
+
+CONFIRMED --> CHECKED_IN : Vehicle arrives at gate
+CONFIRMED --> NO_SHOW : Grace period expires
+CONFIRMED --> CANCELLED : Cancel before check-in
+
+CHECKED_IN --> IN_SERVICE : Work begins at dock
+CHECKED_IN --> NO_SHOW : Vehicle not present
+
+IN_SERVICE --> COMPLETED : Work finished
+
+COMPLETED --> [*]
+CANCELLED --> [*]
+NO_SHOW --> [*]
+
+state COMPLETED<<terminal>>
+state CANCELLED<<terminal>>
+state NO_SHOW<<terminal>>
+
+note right of REQUESTED
+  Initial state when
+  booking created
+end note
+
+note right of CONFIRMED
+  Operator approved,
+  waiting for arrival
+end note
+
+note right of CHECKED_IN
+  Signed in at gate,
+  queue ticket issued
+end note
+
+note right of IN_SERVICE
+  Work in progress,
+  dock marked BUSY
+end note
+
+@enduml
+
+@startuml queue_ticket_status_flow
+!theme plain
+skinparam backgroundColor white
+skinparam state {
+    BackgroundColor<<terminal>> LightGray
+    BorderColor Black
+    ArrowColor Black
+}
+
+title Queue Ticket Status Flow
+
+[*] --> WAITING : Check-in generates ticket
+
+WAITING --> CALLED : Operator calls next
+WAITING --> SKIPPED : Vehicle not present
+
+CALLED --> IN_SERVICE : Work starts
+CALLED --> SKIPPED : Vehicle not present
+
+IN_SERVICE --> DONE : Work completes
+
+DONE --> [*]
+SKIPPED --> [*]
+
+state DONE<<terminal>>
+state SKIPPED<<terminal>>
+
+note right of WAITING
+  Vehicle in queue,
+  position based on
+  check-in time
+end note
+
+note right of CALLED
+  Called to dock,
+  notification sent
+end note
+
+note right of IN_SERVICE
+  Work in progress,
+  linked to appointment
+end note
+
+@enduml
+
+@startuml dock_status_flow
+!theme plain
+skinparam backgroundColor white
+
+title Dock Status Flow
+
+[*] --> FREE : Initial state
+
+FREE --> BUSY : Work starts\n(appointment IN_SERVICE)
+BUSY --> FREE : Work completes\n(appointment COMPLETED)
+
+note right of FREE
+  Available for
+  new assignment
+end note
+
+note right of BUSY
+  Work in progress,
+  cannot start new job
+end note
+
+@enduml

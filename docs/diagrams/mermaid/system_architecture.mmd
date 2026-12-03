@@ -1,0 +1,43 @@
+flowchart TB
+    browser(["Browser"])
+
+    subgraph P["Presentation Layer"]
+        templates["Jinja2 Templates"]
+        html["HTML / CSS"]
+    end
+
+    subgraph A["Application Layer"]
+        routes["Flask Routes"]
+        validation["Request Validation"]
+        formatting["Response Formatting"]
+    end
+
+    subgraph D["Domain Layer"]
+        rules["Business Rules"]
+        states["State Machines"]
+        queue["Queue Logic"]
+        slots["Slot Validation"]
+    end
+
+    subgraph DL["Data Layer"]
+        conn["Database Connection"]
+        queries["SQL Queries"]
+        events["Event Logger"]
+    end
+
+    db[("SQLite / PostgreSQL")]
+
+    browser -->|HTTP Request| templates
+    templates --> html
+    routes --> validation
+    validation --> rules
+    rules --> states
+    states --> queue
+    queue --> slots
+    slots --> queries
+    queries --> conn
+    conn --> db
+    db -->|Result Set| conn
+    queries --> formatting
+    formatting --> templates
+    templates -->|HTTP Response| browser

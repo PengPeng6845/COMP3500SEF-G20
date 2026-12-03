@@ -1,0 +1,27 @@
+========================================
+  HARBOUR LMS - MEMBER G DELIVERABLES
+========================================
+
+STATUS: work in progress (not complete)
+
+DELIVERED
+  tests/test_app.py           9 acceptance tests (T-01 to T-09)
+  docs/testing_guide.md       strategy, TestBase, per-test walkthrough
+  docs/requirements.md        FR-01..FR-07, NFR-01..NFR-07
+  docs/design.md              layers, state machines, data model
+  docs/diagrams/              11 PlantUML + 11 Mermaid sources
+  docs/diagrams/rendered/     22 PNG (markdown / report use)
+
+OPEN
+  app.py, db.py, views/common.py are missing -> the app does not start,
+  so 5 of 9 tests are skipped and 4 are SQL-only placeholders.
+  Nothing here can be verified end to end until A/B/C/D land their code.
+
+NEXT
+  1. merge member A/B/C/D code
+  2. python run_tests.py  ->  expect 9 tests, 0 skipped
+  3. refresh the counts in this file from the real files
+
+NOTE
+  Earlier revisions of this file claimed "COMPLETE" and "293% of target".
+  Both were wrong: line counts were copied from docs, not measured.

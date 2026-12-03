@@ -1,0 +1,17 @@
+flowchart TD
+    S([Start]) --> A["Client creates appointment<br/>plate, service type, time slot, cargo<br/>Status = REQUESTED"]
+    A --> D1{"Operator confirms?"}
+    D1 -->|"no"| X1["Status = CANCELLED"]
+    X1 --> E([End])
+    D1 -->|"yes"| A2["Status = CONFIRMED<br/>send BOOKING_CONFIRMED<br/>wait for vehicle arrival"]
+    A2 --> D2{"Vehicle arrives at gate?"}
+    D2 -->|"grace period expires"| N1["Status = NO_SHOW<br/>send NO_SHOW_WARNING"]
+    N1 --> E
+    D2 -->|"yes"| B1["Operator checks in<br/>Status = CHECKED_IN, queue ticket WAITING (QMMDD-NN)<br/>ticket shown on queue board"]
+    B1 --> Q2["Operator calls next vehicle<br/>Ticket = CALLED, send QUEUE_CALLED"]
+    Q2 --> D3{"Dock assigned?"}
+    D3 -->|"no"| Z1["Error: assign dock first"]
+    Z1 --> E
+    D3 -->|"yes"| I1["Operator starts work<br/>Appointment/Ticket = IN_SERVICE, Dock = BUSY<br/>work in progress"]
+    I1 --> F1["Operator completes work<br/>Appointment = COMPLETED, Ticket = DONE, Dock = FREE<br/>completed_at recorded"]
+    F1 --> E

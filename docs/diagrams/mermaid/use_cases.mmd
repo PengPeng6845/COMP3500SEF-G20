@@ -1,0 +1,59 @@
+flowchart LR
+    client(["Logistics Client"])
+    operator(["Warehouse Operator"])
+    admin(["System Admin"])
+
+    subgraph LMS["Harbour LMS"]
+        subgraph AM["Appointment Management"]
+            UC1["Create Appointment"]
+            UC2["View Appointments"]
+            UC3["Confirm Booking"]
+            UC4["Cancel Booking"]
+            UC5["Assign Dock"]
+        end
+        subgraph GO["Gate Operations"]
+            UC6["Check In Vehicle"]
+            UC7["View Queue Status"]
+        end
+        subgraph QM["Queue Management"]
+            UC8["Call Next Vehicle"]
+            UC9["Start Work"]
+            UC10["Complete Work"]
+            UC11["Skip Vehicle"]
+        end
+        subgraph RP["Reporting"]
+            UC12["View Dashboard"]
+            UC13["Generate Reports"]
+        end
+        subgraph AD["Administration"]
+            UC14["Manage Users"]
+            UC15["View Audit Trail"]
+        end
+    end
+
+    client --> UC1
+    client --> UC2
+    client --> UC7
+
+    operator --> UC2
+    operator --> UC3
+    operator --> UC4
+    operator --> UC5
+    operator --> UC6
+    operator --> UC8
+    operator --> UC9
+    operator --> UC10
+    operator --> UC11
+    operator --> UC12
+    operator --> UC15
+
+    admin --> UC12
+    admin --> UC13
+    admin --> UC14
+    admin --> UC15
+
+    UC3 -.->|extends| UC2
+    UC4 -.->|extends| UC2
+    UC5 -.->|extends| UC2
+    UC9 -.->|includes| UC8
+    UC10 -.->|follows| UC9

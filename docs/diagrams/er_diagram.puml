@@ -1,0 +1,143 @@
+@startuml er_diagram
+!theme plain
+skinparam linetype ortho
+skinparam backgroundColor white
+
+entity "warehouses" as warehouses {
+  * id : INTEGER <<PK>>
+  --
+  * code : TEXT <<UK>>
+  * name : TEXT
+  * city : TEXT
+}
+
+entity "docks" as docks {
+  * id : INTEGER <<PK>>
+  --
+  * warehouse_id : INTEGER <<FK>>
+  * code : TEXT
+  * dock_type : TEXT
+  * status : TEXT
+}
+
+entity "services" as services {
+  * id : INTEGER <<PK>>
+  --
+  * name : TEXT
+  * duration_min : INTEGER
+  * dock_type : TEXT
+}
+
+entity "clients" as clients {
+  * id : INTEGER <<PK>>
+  --
+  * name : TEXT
+  * company : TEXT
+  * contact : TEXT
+  * phone : TEXT
+}
+
+entity "users" as users {
+  * id : INTEGER <<PK>>
+  --
+  * name : TEXT
+  * email : TEXT <<UK>>
+  * role : TEXT
+  * warehouse_id : INTEGER <<FK>>
+  * status : TEXT
+}
+
+entity "appointments" as appointments {
+  * id : INTEGER <<PK>>
+  --
+  * ref : TEXT <<UK>>
+  * client_id : INTEGER <<FK>>
+  * warehouse_id : INTEGER <<FK>>
+  * dock_id : INTEGER <<FK>>
+  * service_id : INTEGER <<FK>>
+  * slot_start : TEXT
+  * slot_end : TEXT
+  * plate : TEXT
+  * origin : TEXT
+  * destination : TEXT
+  * weight_kg : REAL
+  * status : TEXT
+  * created_at : TEXT
+  * checked_in_at : TEXT
+  * completed_at : TEXT
+  * note : TEXT
+}
+
+entity "queue_tickets" as queue_tickets {
+  * id : INTEGER <<PK>>
+  --
+  * appointment_id : INTEGER <<FK>>
+  * number : TEXT <<UK>>
+  * issued_at : TEXT
+  * called_at : TEXT
+  * started_at : TEXT
+  * closed_at : TEXT
+  * status : TEXT
+}
+
+entity "notifications" as notifications {
+  * id : INTEGER <<PK>>
+  --
+  * appointment_id : INTEGER <<FK>>
+  * kind : TEXT
+  * channel : TEXT
+  * sent_at : TEXT
+}
+
+entity "events" as events {
+  * id : INTEGER <<PK>>
+  --
+  * entity : TEXT
+  * entity_id : INTEGER
+  * action : TEXT
+  * actor : TEXT
+  * ts : TEXT
+  * note : TEXT
+}
+
+warehouses ||--o{ docks : "has"
+warehouses ||--o{ users : "employs"
+warehouses ||--o{ appointments : "hosts"
+
+clients ||--o{ appointments : "makes"
+
+services ||--o{ appointments : "defines work type"
+
+docks ||--o{ appointments : "assigned to"
+
+appointments ||--o| queue_tickets : "generates"
+
+appointments ||--o{ notifications : "triggers"
+
+appointments ||--o{ events : "logs changes"
+users ||--o{ events : "logs changes"
+queue_tickets ||--o{ events : "logs changes"
+docks ||--o{ events : "logs changes"
+
+note right of appointments
+  Central entity linking
+  client, service, dock,
+  and time slot
+end note
+
+note right of queue_tickets
+  Daily sequence, one active
+  ticket per appointment
+end note
+
+note right of events
+  Append-only audit log
+  for all state changes
+end note
+
+note right of notifications
+  v1: in_app only
+  v1.1: SMS, email
+end note
+
+@enduml

@@ -1,0 +1,12 @@
+stateDiagram-v2
+    [*] --> WAITING : Check-in generates ticket
+    WAITING --> CALLED : Operator calls next
+    WAITING --> SKIPPED : Vehicle not present
+    CALLED --> IN_SERVICE : Work starts
+    CALLED --> SKIPPED : Vehicle not present
+    IN_SERVICE --> DONE : Work completes
+    DONE --> [*]
+    SKIPPED --> [*]
+    note right of WAITING : Vehicle in queue, order by check-in time
+    note right of CALLED : Called to dock, notification sent
+    note right of IN_SERVICE : Work in progress, linked to appointment

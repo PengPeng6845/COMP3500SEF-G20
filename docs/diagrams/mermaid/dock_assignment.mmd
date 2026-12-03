@@ -1,0 +1,19 @@
+%%{init: {"flowchart": {"rankSpacing": 38, "nodeSpacing": 22}}}%%
+flowchart TD
+    S([Start]) --> A["Operator opens appointment detail"]
+    A --> D1{"Status allows dock change?<br/>(REQUESTED / CONFIRMED / CHECKED_IN)"}
+    D1 -->|no| X1["Error: Cannot change dock after work starts"]
+    X1 --> E([End])
+    D1 -->|yes| A2["Operator selects dock"]
+    A2 --> D2{"Dock type matches service?"}
+    D2 -->|no| X2["Error: Type mismatch (DRY vs COLD)"]
+    X2 --> E
+    D2 -->|yes| D3{"Dock belongs to warehouse?"}
+    D3 -->|no| X3["Error: Wrong warehouse"]
+    X3 --> E
+    D3 -->|yes| D4{"Slot available?"}
+    D4 -->|no| X4["Error: Dock already booked for this slot"]
+    X4 --> E
+    D4 -->|yes| A3["Assign dock to appointment"]
+    A3 --> A4["Write DOCK_ASSIGNED event"]
+    A4 --> E

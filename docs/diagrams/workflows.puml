@@ -1,0 +1,187 @@
+@startuml appointment_lifecycle
+!theme plain
+skinparam backgroundColor white
+skinparam activity {
+    BackgroundColor LightYellow
+    BorderColor Black
+    DiamondBackgroundColor LightGray
+}
+
+title Appointment Lifecycle Workflow
+
+start
+
+:Client creates appointment;
+note right
+  Provide: vehicle plate,
+  service type, time slot,
+  cargo details
+end note
+
+:Status = REQUESTED;
+
+if (Operator confirms?) then (yes)
+  :Status = CONFIRMED;
+  :Send BOOKING_CONFIRMED notification;
+else (no)
+  :Status = CANCELLED;
+  stop
+endif
+
+:Wait for vehicle arrival;
+
+if (Vehicle arrives at gate?) then (yes)
+  :Operator performs check-in;
+  :Status = CHECKED_IN;
+  :Generate queue ticket;
+  :Ticket status = WAITING;
+else (grace period expires)
+  :Status = NO_SHOW;
+  :Send NO_SHOW_WARNING notification;
+  stop
+endif
+
+:Queue ticket displayed on board;
+
+:Operator calls next vehicle;
+:Ticket status = CALLED;
+:Send QUEUE_CALLED notification;
+
+if (Dock assigned?) then (yes)
+  :Operator starts work;
+  :Status = IN_SERVICE;
+  :Ticket status = IN_SERVICE;
+  :Dock status = BUSY;
+else (no)
+  :Error: Assign dock first;
+  stop
+endif
+
+:Work in progress;
+
+:Operator completes work;
+:Status = COMPLETED;
+:Record completion time;
+:Ticket status = DONE;
+:Dock status = FREE;
+
+stop
+
+@enduml
+
+@startuml queue_operations
+!theme plain
+skinparam backgroundColor white
+
+title Queue Operations Workflow
+
+start
+
+partition "Gate Check-in" {
+  :Vehicle arrives;
+  :Operator enters plate or reference;
+  
+  if (Valid appointment?) then (yes)
+    :Generate queue ticket;
+    :Number = QMMDD-NN;
+    :Status = WAITING;
+  else (no)
+    :Reject: No valid appointment;
+    stop
+  endif
+}
+
+partition "Queue Management" {
+  :Display on queue board;
+  :Waiting column;
+  
+  fork
+    :Operator clicks "Call Next";
+    :Select earliest WAITING ticket;
+    :Status = CALLED;
+    :Send notification;
+    :Display in Called column;
+  fork again
+    :Operator clicks "Skip";
+    :Status = SKIPPED;
+    :Send NO_SHOW_WARNING;
+    stop
+  end fork
+}
+
+partition "Dock Operations" {
+  if (Dock assigned?) then (yes)
+    :Operator starts work;
+    :Status = IN_SERVICE;
+    :Dock = BUSY;
+    :Display in In Service column;
+  else (no)
+    :Assign dock first;
+    detach
+  endif
+  
+  :Work in progress;
+  
+  :Operator completes work;
+  :Status = DONE;
+  :Dock = FREE;
+  :Remove from board;
+}
+
+stop
+
+@enduml
+
+@startuml dock_assignment
+!theme plain
+skinparam backgroundColor white
+
+title Dock Assignment Workflow
+
+start
+
+:Operator opens appointment detail;
+
+if (Status allows dock change?) then (yes)
+  note right
+    Allowed statuses:
+    - REQUESTED
+    - CONFIRMED
+    - CHECKED_IN
+  end note
+else (no)
+  :Error: Cannot change dock\nafter work starts;
+  stop
+endif
+
+:Operator selects dock;
+
+if (Dock type matches service?) then (yes)
+else (no)
+  :Error: Type mismatch\n(e.g., DRY vs COLD);
+  stop
+endif
+
+if (Dock belongs to warehouse?) then (yes)
+else (no)
+  :Error: Wrong warehouse;
+  stop
+endif
+
+if (Slot available?) then (yes)
+  note right
+    Check for overlapping
+    appointments on same dock
+    in same time slot
+  end note
+else (no)
+  :Error: Dock already booked\nfor this slot;
+  stop
+endif
+
+:Assign dock to appointment;
+:Write DOCK_ASSIGNED event;
+
+stop
+
+@enduml

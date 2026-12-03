@@ -1,0 +1,93 @@
+erDiagram
+    warehouses ||--o{ docks : has
+    warehouses ||--o{ users : employs
+    warehouses ||--o{ appointments : hosts
+    clients ||--o{ appointments : makes
+    services ||--o{ appointments : "defines work type"
+    docks ||--o{ appointments : "assigned to"
+    appointments ||--o| queue_tickets : generates
+    appointments ||--o{ notifications : triggers
+    appointments ||--o{ events : "logs changes"
+    users ||--o{ events : "logs changes"
+    queue_tickets ||--o{ events : "logs changes"
+    docks ||--o{ events : "logs changes"
+
+    warehouses {
+        int id PK
+        string code "unique"
+        string name
+        string city
+    }
+    docks {
+        int id PK
+        int warehouse_id FK
+        string code
+        string dock_type
+        string status
+    }
+    services {
+        int id PK
+        string name
+        int duration_min
+        string dock_type
+    }
+    clients {
+        int id PK
+        string name
+        string company
+        string contact
+        string phone
+    }
+    users {
+        int id PK
+        string name
+        string email "unique"
+        string role
+        int warehouse_id FK
+        string status
+    }
+    appointments {
+        int id PK
+        string ref "unique"
+        int client_id FK
+        int warehouse_id FK
+        int dock_id FK
+        int service_id FK
+        string slot_start
+        string slot_end
+        string plate
+        string origin
+        string destination
+        float weight_kg
+        string status
+        string created_at
+        string checked_in_at
+        string completed_at
+        string note
+    }
+    queue_tickets {
+        int id PK
+        int appointment_id FK
+        string number "unique"
+        string issued_at
+        string called_at
+        string started_at
+        string closed_at
+        string status
+    }
+    notifications {
+        int id PK
+        int appointment_id FK
+        string kind
+        string channel
+        string sent_at
+    }
+    events {
+        int id PK
+        string entity
+        int entity_id
+        string action
+        string actor
+        string ts
+        string note
+    }

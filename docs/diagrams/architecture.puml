@@ -1,0 +1,196 @@
+@startuml system_architecture
+!theme plain
+skinparam backgroundColor white
+skinparam component {
+    BackgroundColor LightYellow
+    BorderColor Black
+}
+skinparam package {
+    BackgroundColor LightGray
+    BorderColor Black
+}
+
+title Harbour LMS - System Architecture
+
+package "Presentation Layer" {
+    [Jinja2 Templates] as templates
+    [HTML/CSS] as html
+}
+
+package "Application Layer" {
+    [Flask Routes] as routes
+    [Request Validation] as validation
+    [Response Formatting] as formatting
+}
+
+package "Domain Layer" {
+    [Business Rules] as rules
+    [State Machines] as states
+    [Queue Logic] as queue
+    [Slot Validation] as slots
+}
+
+package "Data Layer" {
+    [Database Connection] as conn
+    [SQL Queries] as queries
+    [Event Logger] as events
+}
+
+database "SQLite / PostgreSQL" as db
+
+[Browser] --> templates : HTTP Request
+templates --> routes
+routes --> validation
+validation --> rules
+rules --> states
+states --> queries
+queries --> conn
+conn --> db
+
+db --> conn : Result Set
+conn --> queries
+queries --> formatting
+formatting --> templates
+templates --> [Browser] : HTTP Response
+
+note right of templates
+  Server-side rendering
+  No build step required
+end note
+
+note right of rules
+  Framework-agnostic
+  Pure functions only
+  Fast unit testing
+end note
+
+note right of db
+  Development: SQLite
+  Production: PostgreSQL
+  ACID compliance
+end note
+
+@enduml
+
+@startuml deployment_view
+!theme plain
+skinparam backgroundColor white
+
+title Deployment Architecture - Production
+
+node "Client Browser" {
+    [Web UI]
+}
+
+node "Web Server" {
+    [Nginx] as nginx
+    [SSL/TLS] as ssl
+}
+
+node "Application Server" {
+    [Gunicorn] as gunicorn
+    [Flask App] as flask
+    [Worker 1]
+    [Worker 2]
+    [Worker 3]
+    [Worker 4]
+}
+
+node "Database Server" {
+    database "PostgreSQL" as postgres
+    [Backup Service]
+}
+
+[Web UI] -down-> ssl : HTTPS
+ssl -down-> nginx
+nginx -down-> gunicorn : HTTP (localhost:8000)
+gunicorn -down-> flask
+flask -down-> [Worker 1]
+flask -down-> [Worker 2]
+flask -down-> [Worker 3]
+flask -down-> [Worker 4]
+
+[Worker 1] -down-> postgres
+[Worker 2] -down-> postgres
+[Worker 3] -down-> postgres
+[Worker 4] -down-> postgres
+
+postgres -right-> [Backup Service] : Daily dump
+
+note right of nginx
+  Reverse proxy
+  Static file serving
+  SSL termination
+end note
+
+note right of gunicorn
+  WSGI server
+  4 worker processes
+  120s timeout
+end note
+
+note right of postgres
+  Concurrent writes
+  Transactional integrity
+  Point-in-time recovery
+end note
+
+@enduml
+
+@startuml sequence_checkin
+!theme plain
+skinparam backgroundColor white
+
+title Check-in Sequence
+
+actor Operator
+participant "Flask Route" as route
+participant "Domain Logic" as domain
+participant "Database" as db
+
+Operator -> route : POST /appointments/<id>/checkin
+activate route
+
+route -> db : BEGIN TRANSACTION
+activate db
+
+route -> db : SELECT * FROM appointments WHERE id = ?
+db --> route : appointment row
+
+route -> domain : validate_checkin(appointment)
+activate domain
+domain --> route : validation result
+deactivate domain
+
+alt status not REQUESTED or CONFIRMED
+    route --> Operator : Error: Invalid status
+else valid status
+    route -> db : UPDATE appointments\nSET status = 'CHECKED_IN',\n    checked_in_at = ?
+    
+    route -> domain : generate_queue_number(today)
+    activate domain
+    domain -> db : SELECT COUNT(*) FROM queue_tickets\nWHERE number LIKE ?
+    db --> domain : count
+    domain --> route : queue_number
+    deactivate domain
+    
+    route -> db : INSERT INTO queue_tickets\n(appointment_id, number, issued_at, status)
+    
+    route -> db : INSERT INTO events\n(entity, entity_id, action, ...)
+    
+    route -> db : COMMIT TRANSACTION
+    db --> route : success
+    deactivate db
+    
+    route --> Operator : Success: Ticket issued
+end
+
+deactivate route
+
+note right of db
+  All operations in
+  single transaction
+  Atomic commit
+end note
+
+@enduml

@@ -1,0 +1,6 @@
+stateDiagram-v2
+    [*] --> FREE : Initial state
+    FREE --> BUSY : Work starts (appointment IN_SERVICE)
+    BUSY --> FREE : Work completes (appointment COMPLETED)
+    note right of FREE : Available for new assignment
+    note right of BUSY : Work in progress, cannot start new job

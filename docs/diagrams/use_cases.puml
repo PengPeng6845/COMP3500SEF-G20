@@ -1,0 +1,92 @@
+@startuml use_cases
+!theme plain
+skinparam backgroundColor white
+
+left to right direction
+
+actor "Logistics Client" as client
+actor "Warehouse Operator" as operator
+actor "System Admin" as admin
+
+rectangle "Harbour LMS" {
+  
+  package "Appointment Management" {
+    usecase "Create Appointment" as UC1
+    usecase "View Appointments" as UC2
+    usecase "Confirm Booking" as UC3
+    usecase "Cancel Booking" as UC4
+    usecase "Assign Dock" as UC5
+  }
+  
+  package "Gate Operations" {
+    usecase "Check In Vehicle" as UC6
+    usecase "View Queue Status" as UC7
+  }
+  
+  package "Queue Management" {
+    usecase "Call Next Vehicle" as UC8
+    usecase "Start Work" as UC9
+    usecase "Complete Work" as UC10
+    usecase "Skip Vehicle" as UC11
+  }
+  
+  package "Reporting" {
+    usecase "View Dashboard" as UC12
+    usecase "Generate Reports" as UC13
+  }
+  
+  package "Administration" {
+    usecase "Manage Users" as UC14
+    usecase "View Audit Trail" as UC15
+  }
+}
+
+client --> UC1
+client --> UC2
+client --> UC7
+
+operator --> UC2
+operator --> UC3
+operator --> UC4
+operator --> UC5
+operator --> UC6
+operator --> UC8
+operator --> UC9
+operator --> UC10
+operator --> UC11
+operator --> UC12
+operator --> UC15
+
+admin --> UC12
+admin --> UC13
+admin --> UC14
+admin --> UC15
+
+UC3 ..> UC2 : <<extends>>
+UC4 ..> UC2 : <<extends>>
+UC5 ..> UC2 : <<extends>>
+
+UC9 ..> UC8 : <<includes>>
+UC10 ..> UC9 : <<follows>>
+
+note right of UC1
+  Client provides vehicle,
+  cargo, and time slot details
+end note
+
+note right of UC6
+  Generates queue ticket
+  with daily sequence number
+end note
+
+note right of UC8
+  Selects earliest waiting
+  vehicle and sends notification
+end note
+
+note right of UC15
+  Complete event log for
+  all state changes
+end note
+
+@enduml
