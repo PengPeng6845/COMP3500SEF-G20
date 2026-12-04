@@ -1,73 +1,116 @@
 {% extends "base.html" %}
-{% block title %}Appointments{% endblock %}
+{% block title %}Appointments · Harbour LMS{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <h1>Appointments</h1>
-    <p class="muted">{{ appointments|length }} appointment(s) match the current filter.</p>
-  </div>
-</header>
+<style>
+    .apt { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --blue: #2563eb; color: var(--ink); font-size: 14px; }
+    .apt-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+    .apt-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
+    .apt-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .apt-filters { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+    .apt-field { display: flex; flex-direction: column; gap: 5px; }
+    .apt-field span { font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    .apt-field.grow { flex: 1; min-width: 220px; }
+    .apt-field input, .apt-field select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: var(--ink); }
+    .apt-field input:focus, .apt-field select:focus { outline: 2px solid rgba(37, 99, 235, 0.25); border-color: var(--blue); }
+    .apt-buttons { display: flex; gap: 8px; }
+    .apt-btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 15px; border-radius: 8px; border: 1px solid transparent; background: var(--blue); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .apt-btn:hover { background: #1d4ed8; text-decoration: none; }
+    .apt-btn.ghost { background: #fff; border-color: var(--line); color: var(--ink); }
+    .apt-btn.ghost:hover { background: #f8fafc; }
+    .apt-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .apt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .apt-table th { padding: 11px 16px; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: #f8fafc; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .apt-table td { padding: 11px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    .apt-table tbody tr:last-child td { border-bottom: 0; }
+    .apt-table tbody tr:hover { background: #f8fafc; }
+    .apt-table .right { text-align: right; }
+    .apt-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #334155; }
+    .apt-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .apt-link { color: var(--blue); font-weight: 600; text-decoration: none; }
+    .apt-link:hover { text-decoration: underline; }
+    .apt-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; background: #eef2f7; color: #475569; }
+    .apt-badge.s-requested { background: #eef2f7; color: #475569; }
+    .apt-badge.s-confirmed { background: #dbeafe; color: #1d4ed8; }
+    .apt-badge.s-checked_in { background: #fef3c7; color: #b45309; }
+    .apt-badge.s-in_service { background: #ede9fe; color: #6d28d9; }
+    .apt-badge.s-completed { background: #dcfce7; color: #15803d; }
+    .apt-badge.s-cancelled { background: #e2e8f0; color: #475569; }
+    .apt-badge.s-no_show { background: #fee2e2; color: #b91c1c; }
+    .apt-empty { padding: 48px 20px; text-align: center; }
+    .apt-empty h2 { margin: 0 0 6px; font-size: 16px; color: var(--ink); }
+    .apt-empty p { margin: 0; color: var(--muted); font-size: 13px; }
+</style>
+<div class="apt">
+    <div class="apt-head">
+        <div>
+            <h1>Appointments</h1>
+            <p>{{ appointments|length }} appointment(s) match the current filter</p>
+        </div>
+        <div class="apt-buttons">
+            <a class="apt-btn ghost" href="/queue">Queue board</a>
+            <a class="apt-btn ghost" href="{{ url_for('dashboard.index') }}">Dashboard</a>
+        </div>
+    </div>
 
-<form class="filters" method="get" action="{{ url_for('appointments.index') }}">
-  <label class="field">
-    <span>Status</span>
-    <select name="status">
-      <option value="">All statuses</option>
-      {% for value in statuses %}
-      <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ value.replace('_', ' ').title() }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label class="field grow">
-    <span>Keyword</span>
-    <input type="search" name="q" value="{{ keyword }}" placeholder="Reference, company or plate">
-  </label>
-  <div class="filter-actions">
-    <button class="btn" type="submit">Apply</button>
-    <a class="btn ghost" href="{{ url_for('appointments.index') }}">Reset</a>
-  </div>
-</form>
+    <form class="apt-filters" method="get" action="{{ url_for('appointments.index') }}">
+        <label class="apt-field">
+            <span>Status</span>
+            <select name="status">
+                <option value="">All statuses</option>
+                {% for value in statuses %}
+                <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ value|replace('_', ' ')|title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="apt-field grow">
+            <span>Keyword</span>
+            <input type="search" name="q" value="{{ keyword }}" placeholder="Reference, company or plate">
+        </label>
+        <div class="apt-buttons">
+            <button class="apt-btn" type="submit">Apply</button>
+            <a class="apt-btn ghost" href="{{ url_for('appointments.index') }}">Reset</a>
+        </div>
+    </form>
 
-{% if appointments %}
-<div class="card table-card">
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Reference</th>
-        <th>Client</th>
-        <th>Plate</th>
-        <th>Service</th>
-        <th>Slot</th>
-        <th>Dock</th>
-        <th>Status</th>
-        <th class="right">Detail</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for item in appointments %}
-      <tr>
-        <td><a class="ref" href="{{ url_for('appointments.detail', appointment_id=item['id']) }}">{{ item['ref'] }}</a></td>
-        <td>
-          <strong>{{ item['company'] }}</strong>
-          <span class="sub">{{ item['client_name'] }}</span>
-        </td>
-        <td class="mono">{{ item['plate'] }}</td>
-        <td>{{ item['service_name'] }}</td>
-        <td class="mono">{{ item['slot_start'] }}<span class="sub">{{ item['slot_end'] }}</span></td>
-        <td class="mono">{{ item['dock_code'] or 'Unassigned' }}</td>
-        <td>
-          <span class="badge {{ status_classes.get(item['status'], 'pending') }}">{{ item['status'].replace('_', ' ').title() }}</span>
-        </td>
-        <td class="right"><a class="link" href="{{ url_for('appointments.detail', appointment_id=item['id']) }}">Open</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+    {% if appointments %}
+    <div class="apt-card">
+        <table class="apt-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Client</th>
+                    <th>Plate</th>
+                    <th>Service</th>
+                    <th>Slot</th>
+                    <th>Dock</th>
+                    <th>Status</th>
+                    <th class="right">Detail</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in appointments %}
+                <tr>
+                    <td><a class="apt-mono apt-link" href="{{ url_for('appointments.detail', appointment_id=item.id) }}">{{ item.ref }}</a></td>
+                    <td>
+                        <strong>{{ item.company }}</strong>
+                        <span class="apt-sub">{{ item.client_name }}</span>
+                    </td>
+                    <td class="apt-mono">{{ item.plate }}</td>
+                    <td>{{ item.service_name }}</td>
+                    <td class="apt-mono">{{ item.slot_start }}<span class="apt-sub">{{ item.slot_end }}</span></td>
+                    <td class="apt-mono">{{ item.dock_code or 'Unassigned' }}</td>
+                    <td><span class="apt-badge s-{{ item.status|lower }}">{{ item.status|replace('_', ' ')|title }}</span></td>
+                    <td class="right"><a class="apt-link" href="{{ url_for('appointments.detail', appointment_id=item.id) }}">Open</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="apt-card apt-empty">
+        <h2>No appointments found</h2>
+        <p>Adjust the status filter or the keyword and try again.</p>
+    </div>
+    {% endif %}
 </div>
-{% else %}
-<div class="empty-state">
-  <h2>No appointments found</h2>
-  <p>Adjust the status filter or the keyword and try again.</p>
-</div>
-{% endif %}
 {% endblock %}

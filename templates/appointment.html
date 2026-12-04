@@ -1,161 +1,202 @@
 {% extends "base.html" %}
-{% block title %}{{ appointment['ref'] }}{% endblock %}
+{% block title %}{{ appointment.ref }} · Harbour LMS{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <p class="crumbs"><a href="{{ url_for('appointments.index') }}">Appointments</a> / {{ appointment['ref'] }}</p>
-    <h1>
-      {{ appointment['ref'] }}
-      <span class="badge {{ status_classes.get(appointment['status'], 'pending') }}">{{ appointment['status'].replace('_', ' ').title() }}</span>
-    </h1>
-    <p class="muted">{{ appointment['company'] }} &middot; {{ appointment['service_name'] }}</p>
-  </div>
-</header>
-
-<div class="grid-two">
-  <section class="card">
-    <h2>Booking details</h2>
-    <dl class="details">
-      <dt>Client</dt>
-      <dd>{{ appointment['client_name'] }}</dd>
-      <dt>Company</dt>
-      <dd>{{ appointment['company'] }}</dd>
-      <dt>Contact</dt>
-      <dd>{{ appointment['contact'] }}{% if appointment['client_phone'] %} &middot; {{ appointment['client_phone'] }}{% endif %}</dd>
-      <dt>Plate</dt>
-      <dd class="mono">{{ appointment['plate'] }}</dd>
-      <dt>Service</dt>
-      <dd>{{ appointment['service_name'] }} ({{ appointment['service_dock_type'] }}, {{ appointment['duration_min'] }} min)</dd>
-      <dt>Dock</dt>
-      <dd>{{ appointment['dock_code'] or 'Unassigned' }}</dd>
-      <dt>Slot</dt>
-      <dd class="mono">{{ appointment['slot_start'] }} &rarr; {{ appointment['slot_end'] }}</dd>
-      <dt>Route</dt>
-      <dd>{{ appointment['origin'] }} &rarr; {{ appointment['destination'] }}</dd>
-      <dt>Weight</dt>
-      <dd>{{ "%.1f"|format(appointment['weight_kg']) }} kg</dd>
-      <dt>Fee</dt>
-      <dd>HKD {{ "%.2f"|format(appointment['fee']) }}</dd>
-      <dt>Note</dt>
-      <dd>{{ appointment['note'] or 'None' }}</dd>
-    </dl>
-  </section>
-
-  <section class="card">
-    <h2>Status actions</h2>
-    {% if actions %}
-    <div class="action-row">
-      {% for action, label in actions %}
-      <form method="post" action="{{ url_for('appointments.act', appointment_id=appointment['id'], action=action) }}">
-        <button class="btn {{ 'danger' if action in ('cancel', 'noshow') else '' }}" type="submit">{{ label }}</button>
-      </form>
-      {% endfor %}
+<style>
+    .apt { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --blue: #2563eb; color: var(--ink); font-size: 14px; }
+    .apt-head { margin-bottom: 18px; }
+    .apt-crumb { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .apt-crumb a { color: var(--blue); text-decoration: none; font-weight: 600; }
+    .apt-crumb a:hover { text-decoration: underline; }
+    .apt-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .apt-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .apt-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+    @media (max-width: 900px) { .apt-grid { grid-template-columns: 1fr; } }
+    .apt-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); margin-bottom: 14px; }
+    .apt-card h2 { margin: 0 0 14px; font-size: 15px; }
+    .apt-card h3 { margin: 20px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    .apt-dl { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 9px 14px; margin: 0; }
+    .apt-dl dt { color: var(--muted); font-size: 12px; letter-spacing: 0.03em; }
+    .apt-dl dd { margin: 0; overflow-wrap: anywhere; }
+    .apt-dl.compact { grid-template-columns: 96px minmax(0, 1fr); font-size: 13px; }
+    .apt-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #334155; }
+    .apt-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .apt-note { color: var(--muted); font-size: 13px; margin: 0; }
+    .apt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .apt-btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 15px; border-radius: 8px; border: 1px solid transparent; background: var(--blue); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .apt-btn:hover { background: #1d4ed8; }
+    .apt-btn.ghost { background: #fff; border-color: var(--line); color: var(--ink); }
+    .apt-btn.ghost:hover { background: #f8fafc; }
+    .apt-btn.danger { background: #b42318; }
+    .apt-btn.danger:hover { background: #97190f; }
+    .apt-dock-form { display: flex; gap: 8px; align-items: center; }
+    .apt-dock-form select { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: var(--ink); }
+    .apt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .apt-table th { padding: 0 10px 9px 0; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+    .apt-table td { padding: 9px 10px 9px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    .apt-table tr:last-child td { border-bottom: 0; }
+    .apt-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; background: #eef2f7; color: #475569; }
+    .apt-badge.s-requested { background: #eef2f7; color: #475569; }
+    .apt-badge.s-confirmed, .apt-badge.s-dock_assigned { background: #dbeafe; color: #1d4ed8; }
+    .apt-badge.s-checked_in, .apt-badge.s-waiting { background: #fef3c7; color: #b45309; }
+    .apt-badge.s-called { background: #ede9fe; color: #6d28d9; }
+    .apt-badge.s-in_service, .apt-badge.s-busy { background: #ede9fe; color: #6d28d9; }
+    .apt-badge.s-completed, .apt-badge.s-done, .apt-badge.s-free { background: #dcfce7; color: #15803d; }
+    .apt-badge.s-cancelled, .apt-badge.s-no_show, .apt-badge.s-skipped { background: #fee2e2; color: #b91c1c; }
+</style>
+<div class="apt">
+    <div class="apt-head">
+        <p class="apt-crumb"><a href="{{ url_for('appointments.index') }}">Appointments</a> / {{ appointment.ref }}</p>
+        <h1>
+            {{ appointment.ref }}
+            <span class="apt-badge s-{{ appointment.status|lower }}">{{ appointment.status|replace('_', ' ')|title }}</span>
+        </h1>
+        <p>{{ appointment.company }} · {{ appointment.service_name }}</p>
     </div>
-    {% else %}
-    <p class="muted">This appointment is in a final state. No further status action is available.</p>
-    {% endif %}
 
-    <h3>Dock assignment</h3>
-    {% if dock_editable %}
-    <form class="dock-form" method="post" action="{{ url_for('appointments.act', appointment_id=appointment['id'], action='dock') }}">
-      <select name="dock_id">
-        {% for dock in docks %}
-        <option value="{{ dock['id'] }}" {% if dock['id'] == appointment['dock_id'] %}selected{% endif %}>
-          {{ dock['code'] }} &middot; {{ dock['dock_type'] }} &middot; {{ dock['status'].title() }}
-        </option>
-        {% endfor %}
-      </select>
-      <button class="btn ghost" type="submit">Assign dock</button>
-    </form>
-    {% else %}
-    <p class="muted">The dock is locked once the vehicle is checked in or in service.</p>
-    {% endif %}
+    <div class="apt-grid">
+        <div class="apt-card">
+            <h2>Booking details</h2>
+            <dl class="apt-dl">
+                <dt>Client</dt>
+                <dd>{{ appointment.client_name or '—' }}</dd>
+                <dt>Company</dt>
+                <dd>{{ appointment.company or '—' }}</dd>
+                <dt>Contact</dt>
+                <dd>
+                    {% if appointment.contact %}{{ appointment.contact }}{% else %}—{% endif %}
+                    {% if appointment.client_phone %}<span class="apt-sub">{{ appointment.client_phone }}</span>{% endif %}
+                </dd>
+                <dt>Plate</dt>
+                <dd class="apt-mono">{{ appointment.plate }}</dd>
+                <dt>Service</dt>
+                <dd>
+                    {{ appointment.service_name }}
+                    <span class="apt-sub">{{ appointment.service_dock_type }} · {{ appointment.duration_min }} min</span>
+                </dd>
+                <dt>Dock</dt>
+                <dd>{{ appointment.dock_code or 'Unassigned' }}</dd>
+                <dt>Slot</dt>
+                <dd class="apt-mono">{{ appointment.slot_start }} &rarr; {{ appointment.slot_end }}</dd>
+                <dt>Route</dt>
+                <dd>
+                    {% if appointment.origin or appointment.destination %}
+                    {{ appointment.origin or '—' }} &rarr; {{ appointment.destination or '—' }}
+                    {% else %}—{% endif %}
+                </dd>
+                <dt>Weight</dt>
+                <dd>{% if appointment.weight_kg is not none %}{{ "%.1f"|format(appointment.weight_kg) }} kg{% else %}—{% endif %}</dd>
+                <dt>Fee</dt>
+                <dd>{% if appointment.fee is not none %}HKD {{ "%.2f"|format(appointment.fee) }}{% else %}—{% endif %}</dd>
+                <dt>Note</dt>
+                <dd>{{ appointment.note or 'None' }}</dd>
+            </dl>
+        </div>
 
-    <h3>Queue ticket</h3>
-    {% if ticket %}
-    <dl class="details compact">
-      <dt>Number</dt>
-      <dd class="mono">{{ ticket['number'] }}</dd>
-      <dt>Status</dt>
-      <dd><span class="badge {{ status_classes.get(ticket['status'], 'pending') }}">{{ ticket['status'].replace('_', ' ').title() }}</span></dd>
-      <dt>Issued</dt>
-      <dd class="mono">{{ ticket['issued_at'] }}</dd>
-      <dt>Called</dt>
-      <dd class="mono">{{ ticket['called_at'] or 'Not called' }}</dd>
-      <dt>Started</dt>
-      <dd class="mono">{{ ticket['started_at'] or 'Not started' }}</dd>
-      <dt>Closed</dt>
-      <dd class="mono">{{ ticket['closed_at'] or 'Open' }}</dd>
-    </dl>
-    {% else %}
-    <p class="muted">No queue ticket has been issued for this appointment.</p>
-    {% endif %}
+        <div class="apt-card">
+            <h2>Status actions</h2>
+            {% if actions %}
+            <div class="apt-actions">
+                {% for action, label in actions %}
+                <form method="post" action="{{ url_for('appointments.act', appointment_id=appointment.id, action=action) }}">
+                    <button class="apt-btn {% if action in ('cancel', 'noshow') %}danger{% endif %}" type="submit">{{ label }}</button>
+                </form>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="apt-note">This appointment is in a final state. No further status action is available.</p>
+            {% endif %}
 
-    <h3>Timestamps</h3>
-    <dl class="details compact">
-      <dt>Created</dt>
-      <dd class="mono">{{ appointment['created_at'] }}</dd>
-      <dt>Checked in</dt>
-      <dd class="mono">{{ appointment['checked_in_at'] or 'Not checked in' }}</dd>
-      <dt>Completed</dt>
-      <dd class="mono">{{ appointment['completed_at'] or 'Not completed' }}</dd>
-    </dl>
-  </section>
+            <h3>Dock assignment</h3>
+            {% if dock_editable %}
+            <form class="apt-dock-form" method="post" action="{{ url_for('appointments.act', appointment_id=appointment.id, action='dock') }}">
+                <select name="dock_id">
+                    {% for dock in docks %}
+                    <option value="{{ dock.id }}" {% if dock.id == appointment.dock_id %}selected{% endif %}>
+                        {{ dock.code }} · {{ dock.dock_type }} · {{ dock.status|title }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <button class="apt-btn ghost" type="submit">Assign dock</button>
+            </form>
+            {% else %}
+            <p class="apt-note">The dock is locked once the vehicle is checked in or in service.</p>
+            {% endif %}
+
+            <h3>Queue ticket</h3>
+            {% if ticket %}
+            <dl class="apt-dl compact">
+                <dt>Number</dt>
+                <dd class="apt-mono">{{ ticket.number }}</dd>
+                <dt>Status</dt>
+                <dd><span class="apt-badge s-{{ ticket.status|lower }}">{{ ticket.status|replace('_', ' ')|title }}</span></dd>
+                <dt>Issued</dt>
+                <dd class="apt-mono">{{ ticket.issued_at }}</dd>
+                <dt>Called</dt>
+                <dd class="apt-mono">{{ ticket.called_at or 'Not called' }}</dd>
+                <dt>Started</dt>
+                <dd class="apt-mono">{{ ticket.started_at or 'Not started' }}</dd>
+                <dt>Closed</dt>
+                <dd class="apt-mono">{{ ticket.closed_at or 'Open' }}</dd>
+            </dl>
+            {% else %}
+            <p class="apt-note">No queue ticket has been issued for this appointment.</p>
+            {% endif %}
+
+            <h3>Timestamps</h3>
+            <dl class="apt-dl compact">
+                <dt>Created</dt>
+                <dd class="apt-mono">{{ appointment.created_at }}</dd>
+                <dt>Checked in</dt>
+                <dd class="apt-mono">{{ appointment.checked_in_at or 'Not checked in' }}</dd>
+                <dt>Completed</dt>
+                <dd class="apt-mono">{{ appointment.completed_at or 'Not completed' }}</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="apt-card">
+        <h2>Audit trail</h2>
+        {% if events %}
+        <table class="apt-table">
+            <thead>
+                <tr><th>Time</th><th>Action</th><th>Actor</th><th>Note</th></tr>
+            </thead>
+            <tbody>
+                {% for event in events %}
+                <tr>
+                    <td class="apt-mono">{{ event.ts }}</td>
+                    <td><span class="apt-badge s-{{ event.action|lower }}">{{ event.action|replace('_', ' ')|title }}</span></td>
+                    <td>{{ event.actor }}</td>
+                    <td class="apt-note">{{ event.note or '' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="apt-note">No audit event has been recorded for this appointment.</p>
+        {% endif %}
+    </div>
+
+    <div class="apt-card">
+        <h2>Notifications</h2>
+        {% if notifications %}
+        <table class="apt-table">
+            <thead>
+                <tr><th>Sent at</th><th>Kind</th><th>Channel</th></tr>
+            </thead>
+            <tbody>
+                {% for notice in notifications %}
+                <tr>
+                    <td class="apt-mono">{{ notice.sent_at }}</td>
+                    <td>{{ notice.kind|replace('_', ' ')|title }}</td>
+                    <td>{{ notice.channel }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="apt-note">No notification has been sent for this appointment.</p>
+        {% endif %}
+    </div>
 </div>
-
-<section class="card">
-  <h2>Audit trail</h2>
-  {% if events %}
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Time</th>
-        <th>Action</th>
-        <th>Actor</th>
-        <th>Note</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for event in events %}
-      <tr>
-        <td class="mono">{{ event['ts'] }}</td>
-        <td>
-          <span class="badge {{ status_classes.get(event['action'], 'pending') }}">{{ event['action'].replace('_', ' ').title() }}</span>
-        </td>
-        <td>{{ event['actor'] }}</td>
-        <td class="muted">{{ event['note'] or '' }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="muted">No audit event has been recorded for this appointment.</p>
-  {% endif %}
-</section>
-
-<section class="card">
-  <h2>Notifications</h2>
-  {% if notifications %}
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Sent at</th>
-        <th>Kind</th>
-        <th>Channel</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for notice in notifications %}
-      <tr>
-        <td class="mono">{{ notice['sent_at'] }}</td>
-        <td>{{ notice['kind'].replace('_', ' ').title() }}</td>
-        <td>{{ notice['channel'] }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="muted">No notification has been sent for this appointment.</p>
-  {% endif %}
-</section>
 {% endblock %}

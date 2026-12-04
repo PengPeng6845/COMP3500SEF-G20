@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
-from .common import get_db, write_event
+from .common import get_db
 
 bp = Blueprint("appointments", __name__, url_prefix="/appointments")
 
@@ -33,22 +33,17 @@ DOCK_EDITABLE = ("REQUESTED", "CONFIRMED", "CHECKED_IN")
 
 OPEN_TICKET = ("WAITING", "CALLED", "IN_SERVICE")
 
-STATUS_CLASSES = {
-    "REQUESTED": "pending",
-    "CONFIRMED": "confirmed",
-    "DOCK_ASSIGNED": "confirmed",
-    "CHECKED_IN": "waiting",
-    "WAITING": "waiting",
-    "CALLED": "called",
-    "IN_SERVICE": "active",
-    "COMPLETED": "done",
-    "DONE": "done",
-    "CANCELLED": "cancelled",
-    "NO_SHOW": "cancelled",
-    "SKIPPED": "cancelled",
-    "FREE": "done",
-    "BUSY": "active",
-}
+OPTIONAL_COLUMNS = (
+    "fee",
+    "note",
+    "origin",
+    "destination",
+    "weight_kg",
+    "checked_in_at",
+    "completed_at",
+    "dock_id",
+    "dock_code",
+)
 
 
 class ActionError(Exception):
@@ -57,6 +52,40 @@ class ActionError(Exception):
 
 def now_text():
     return datetime.now(HKT).strftime("%Y-%m-%d %H:%M")
+
+
+def normalise(text):
+    if not text:
+        return ""
+    cleaned = []
+    for char in text:
+        code = ord(char)
+        if 0xFF01 <= code <= 0xFF5E:
+            cleaned.append(chr(code - 0xFEE0))
+        elif code == 0x3000:
+            cleaned.append(" ")
+        elif code in (0x200B, 0x200C, 0x200D, 0xFEFF):
+            continue
+        elif code < 0x20 or code == 0x7F:
+            continue
+        else:
+            cleaned.append(char)
+    return " ".join("".join(cleaned).split())
+
+
+def normalise_plate(text):
+    return normalise(text).replace(" ", "").replace("-", "").upper()
+
+
+def actor_name():
+    return session.get("role", "OPERATOR")
+
+
+def write_event(db, entity, entity_id, action, note=""):
+    db.execute(
+        "INSERT INTO events (entity, entity_id, action, actor, ts, note) VALUES (?, ?, ?, ?, ?, ?)",
+        (entity, entity_id, action, actor_name(), now_text(), note),
+    )
 
 
 def write_notification(db, appointment_id, kind, channel="in_app"):
@@ -69,7 +98,8 @@ def write_notification(db, appointment_id, kind, channel="in_app"):
 def load_appointment(db, appointment_id):
     return db.execute(
         """
-        SELECT a.*, c.name AS client_name, c.company, c.contact, c.phone AS client_phone,
+        SELECT a.*,
+               c.name AS client_name, c.company, c.contact, c.phone AS client_phone,
                d.code AS dock_code, d.dock_type AS dock_type,
                s.name AS service_name, s.dock_type AS service_dock_type, s.duration_min
         FROM appointments a
@@ -80,6 +110,15 @@ def load_appointment(db, appointment_id):
         """,
         (appointment_id,),
     ).fetchone()
+
+
+def as_dict(row):
+    if row is None:
+        return None
+    data = dict(row)
+    for column in OPTIONAL_COLUMNS:
+        data.setdefault(column, None)
+    return data
 
 
 def allowed_actions(status):
@@ -94,6 +133,35 @@ def open_ticket(db, appointment_id):
         ),
         (appointment_id, *OPEN_TICKET),
     ).fetchone()
+
+
+def latest_ticket(db, appointment_id):
+    return db.execute(
+        "SELECT * FROM queue_tickets WHERE appointment_id = ? ORDER BY id DESC LIMIT 1",
+        (appointment_id,),
+    ).fetchone()
+
+
+def ticket_ids(db, appointment_id):
+    return [
+        row["id"]
+        for row in db.execute(
+            "SELECT id FROM queue_tickets WHERE appointment_id = ?", (appointment_id,)
+        ).fetchall()
+    ]
+
+
+def audit_trail(db, appointment_id, tickets):
+    conditions = ["(entity = 'appointment' AND entity_id = ?)"]
+    params = [appointment_id]
+    if tickets:
+        placeholders = ", ".join("?" for _ in tickets)
+        conditions.append("(entity = 'queue_ticket' AND entity_id IN ({}))".format(placeholders))
+        params.extend(tickets)
+    return db.execute(
+        "SELECT * FROM events WHERE {} ORDER BY ts ASC, id ASC".format(" OR ".join(conditions)),
+        params,
+    ).fetchall()
 
 
 def next_queue_number(db):
@@ -138,28 +206,35 @@ def skip_open_ticket(db, appointment_id):
         "UPDATE queue_tickets SET status = 'SKIPPED', closed_at = ? WHERE id = ?",
         (now_text(), ticket["id"]),
     )
+    write_event(
+        db,
+        "queue_ticket",
+        ticket["id"],
+        "SKIPPED",
+        "Ticket {} skipped at the gate".format(ticket["number"]),
+    )
     return ticket["number"]
 
 
 def start_work(db, appointment):
     if appointment["dock_id"] is None:
         raise ActionError("Assign a dock before the work can start.")
-    change_status(db, appointment, "start")
     ticket = open_ticket(db, appointment["id"])
     if ticket is None:
         raise ActionError("This appointment has no open queue ticket. Check the vehicle in first.")
-    updated = db.execute(
-        "UPDATE queue_tickets SET status = 'IN_SERVICE', started_at = ? WHERE id = ? AND status IN ('WAITING', 'CALLED')",
-        (now_text(), ticket["id"]),
-    )
-    if updated.rowcount == 0:
-        raise ActionError("The queue ticket was changed elsewhere. Refresh the page and try again.")
     claimed = db.execute(
         "UPDATE docks SET status = 'BUSY' WHERE id = ? AND status = 'FREE'",
         (appointment["dock_id"],),
     )
     if claimed.rowcount == 0:
         raise ActionError("Dock {} is already busy.".format(appointment["dock_code"]))
+    change_status(db, appointment, "start")
+    updated = db.execute(
+        "UPDATE queue_tickets SET status = 'IN_SERVICE', started_at = ? WHERE id = ? AND status IN ('WAITING', 'CALLED')",
+        (now_text(), ticket["id"]),
+    )
+    if updated.rowcount == 0:
+        raise ActionError("The queue ticket was changed elsewhere. Refresh the page and try again.")
     write_event(
         db,
         "appointment",
@@ -169,18 +244,46 @@ def start_work(db, appointment):
             appointment["dock_code"], ticket["number"]
         ),
     )
+    write_event(
+        db,
+        "queue_ticket",
+        ticket["id"],
+        "IN_SERVICE",
+        "Ticket {} moved to the dock".format(ticket["number"]),
+    )
+    write_event(
+        db,
+        "dock",
+        appointment["dock_id"],
+        "BUSY",
+        "Dock {} started work for {}".format(appointment["dock_code"], appointment["ref"]),
+    )
 
 
 def complete_work(db, appointment):
-    change_status(db, appointment, "complete")
     ticket = open_ticket(db, appointment["id"])
+    change_status(db, appointment, "complete")
     if ticket is not None:
         db.execute(
             "UPDATE queue_tickets SET status = 'DONE', closed_at = ? WHERE id = ?",
             (now_text(), ticket["id"]),
         )
+        write_event(
+            db,
+            "queue_ticket",
+            ticket["id"],
+            "DONE",
+            "Ticket {} closed".format(ticket["number"]),
+        )
     if appointment["dock_id"] is not None:
         db.execute("UPDATE docks SET status = 'FREE' WHERE id = ?", (appointment["dock_id"],))
+        write_event(
+            db,
+            "dock",
+            appointment["dock_id"],
+            "FREE",
+            "Dock {} released by {}".format(appointment["dock_code"], appointment["ref"]),
+        )
     write_event(db, "appointment", appointment["id"], "COMPLETED", "Work completed")
 
 
@@ -221,6 +324,8 @@ def assign_dock(db, appointment, dock_id):
         raise ActionError(
             "Dock {} is already taken by {} in this slot.".format(dock["code"], clash["ref"])
         )
+    if dock["status"] == "BUSY" and appointment["status"] == "CHECKED_IN":
+        raise ActionError("Dock {} is busy with another job.".format(dock["code"]))
     updated = db.execute(
         "UPDATE appointments SET dock_id = ? WHERE id = ? AND status = ?",
         (dock_id, appointment["id"], appointment["status"]),
@@ -255,7 +360,7 @@ def perform(db, appointment, action):
     elif action == "checkin":
         change_status(db, appointment, action)
         number = next_queue_number(db)
-        db.execute(
+        cursor = db.execute(
             "INSERT INTO queue_tickets (appointment_id, number, issued_at, status) VALUES (?, ?, ?, 'WAITING')",
             (appointment["id"], number, now_text()),
         )
@@ -266,22 +371,30 @@ def perform(db, appointment, action):
             "CHECKED_IN",
             "Gate check-in, queue ticket {} issued".format(number),
         )
+        write_event(
+            db,
+            "queue_ticket",
+            cursor.lastrowid,
+            "WAITING",
+            "Ticket {} issued at the gate".format(number),
+        )
     elif action == "start":
         start_work(db, appointment)
     elif action == "complete":
         complete_work(db, appointment)
 
 
-@bp.route("/")
+@bp.route("", strict_slashes=False)
 def index():
     db = get_db()
-    status = (request.args.get("status") or "").strip().upper()
-    keyword = (request.args.get("q") or "").strip()
+    status = normalise(request.args.get("status")).upper()
+    keyword = normalise(request.args.get("q"))
     if status not in STATUSES:
         status = ""
 
     query = """
-        SELECT a.*, c.name AS client_name, c.company,
+        SELECT a.id, a.ref, a.plate, a.status, a.slot_start, a.slot_end, a.dock_id,
+               c.name AS client_name, c.company,
                d.code AS dock_code, s.name AS service_name
         FROM appointments a
         JOIN clients c ON c.id = a.client_id
@@ -295,7 +408,7 @@ def index():
         params.append(status)
     if keyword:
         like = "%{}%".format(keyword)
-        plate = keyword.replace(" ", "").replace("-", "").upper()
+        plate = normalise_plate(keyword)
         query += (
             " AND (a.ref LIKE ? OR a.plate LIKE ? OR a.plate = ?"
             " OR c.company LIKE ? OR c.name LIKE ?)"
@@ -303,12 +416,16 @@ def index():
         params.extend([like, like, plate, like, like])
     query += " ORDER BY a.slot_start DESC, a.id DESC"
 
-    appointments = db.execute(query, params).fetchall()
+    rows = db.execute(query, params).fetchall()
+    appointments = []
+    for row in rows:
+        item = as_dict(row)
+        item["scheduled"] = (item["slot_start"] or "")[:10]
+        appointments.append(item)
     return render_template(
         "appointments.html",
         appointments=appointments,
         statuses=STATUSES,
-        status_classes=STATUS_CLASSES,
         current_status=status,
         keyword=keyword,
     )
@@ -317,21 +434,16 @@ def index():
 @bp.route("/<int:appointment_id>")
 def detail(appointment_id):
     db = get_db()
-    appointment = load_appointment(db, appointment_id)
+    appointment = as_dict(load_appointment(db, appointment_id))
     if appointment is None:
         abort(404)
-    events = db.execute(
-        "SELECT * FROM events WHERE entity = 'appointment' AND entity_id = ? ORDER BY ts ASC, id ASC",
-        (appointment_id,),
-    ).fetchall()
+    tickets = ticket_ids(db, appointment_id)
+    events = audit_trail(db, appointment_id, tickets)
     notifications = db.execute(
         "SELECT * FROM notifications WHERE appointment_id = ? ORDER BY sent_at DESC, id DESC",
         (appointment_id,),
     ).fetchall()
-    ticket = db.execute(
-        "SELECT * FROM queue_tickets WHERE appointment_id = ? ORDER BY id DESC LIMIT 1",
-        (appointment_id,),
-    ).fetchone()
+    ticket = latest_ticket(db, appointment_id)
     docks = db.execute(
         "SELECT * FROM docks WHERE warehouse_id = ? ORDER BY code",
         (appointment["warehouse_id"],),
@@ -344,7 +456,6 @@ def detail(appointment_id):
         ticket=ticket,
         docks=docks,
         actions=allowed_actions(appointment["status"]),
-        status_classes=STATUS_CLASSES,
         dock_editable=appointment["status"] in DOCK_EDITABLE,
     )
 
@@ -352,7 +463,7 @@ def detail(appointment_id):
 @bp.route("/<int:appointment_id>/<action>", methods=["POST"])
 def act(appointment_id, action):
     db = get_db()
-    appointment = load_appointment(db, appointment_id)
+    appointment = as_dict(load_appointment(db, appointment_id))
     if appointment is None:
         abort(404)
     if action != "dock" and action not in ACTION_MAP:
