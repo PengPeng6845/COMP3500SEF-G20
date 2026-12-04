@@ -52,8 +52,8 @@
         </div>
         <div class="dash-links">
             <a href="/queue">Queue board</a>
-            <a href="/appointments">Appointments</a>
-            <a href="/reports">Reports</a>
+            <a href="{{ url_for('appointments.index') }}">Appointments</a>
+            <a href="{{ url_for('reports.index') }}">Reports</a>
         </div>
     </div>
 
@@ -85,7 +85,7 @@
 
     <div class="dash-row">
         <div class="dash-card">
-            <div class="dash-title"><h2>Today's schedule</h2><a class="dash-note" href="/appointments">View all</a></div>
+            <div class="dash-title"><h2>Today's schedule</h2><a class="dash-note" href="{{ url_for('appointments.index') }}">View all</a></div>
             <table class="dash-table">
                 <thead>
                     <tr><th>Time</th><th>Reference</th><th>Company</th><th>Plate</th><th>Dock</th><th>Status</th></tr>

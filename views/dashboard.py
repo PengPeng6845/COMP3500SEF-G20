@@ -32,20 +32,24 @@ def index():
     db = get_db()
     now = datetime.now(HONG_KONG_TZ)
     today = now.strftime("%Y-%m-%d")
+    tomorrow = (now + timedelta(days=1)).strftime("%Y-%m-%d")
+    week_start = (now - timedelta(days=6)).strftime("%Y-%m-%d")
     booked = db.execute(
-        "SELECT COUNT(*) AS total FROM appointments WHERE date(slot_start) = ?",
-        (today,),
+        "SELECT COUNT(*) AS total FROM appointments"
+        " WHERE slot_start >= ? AND slot_start < ?",
+        (today, tomorrow),
     ).fetchone()["total"]
     timing = db.execute(
         "SELECT COUNT(*) AS finished,"
         " SUM(CASE WHEN datetime(completed_at) <= datetime(slot_end, ?) THEN 1 ELSE 0 END) AS on_time"
-        " FROM appointments WHERE status = 'COMPLETED' AND date(completed_at) = ?",
-        ("+%d minutes" % GRACE_MINUTES, today),
+        " FROM appointments WHERE status = 'COMPLETED'"
+        " AND completed_at >= ? AND completed_at < ?",
+        ("+%d minutes" % GRACE_MINUTES, today, tomorrow),
     ).fetchone()
     queued = db.execute(
         "SELECT COUNT(*) AS total FROM queue_tickets"
-        " WHERE status IN (?, ?, ?) AND date(issued_at) = ?",
-        OPEN_TICKETS + (today,),
+        " WHERE status IN (?, ?, ?) AND issued_at >= ? AND issued_at < ?",
+        OPEN_TICKETS + (today, tomorrow),
     ).fetchone()["total"]
     docks = db.execute(
         "SELECT COUNT(*) AS total,"
@@ -57,9 +61,9 @@ def index():
         " FROM appointments a"
         " JOIN clients c ON c.id = a.client_id"
         " LEFT JOIN docks d ON d.id = a.dock_id"
-        " WHERE date(a.slot_start) = ?"
-        " ORDER BY a.slot_start",
-        (today,),
+        " WHERE a.slot_start >= ? AND a.slot_start < ?"
+        " ORDER BY a.slot_start, a.id",
+        (today, tomorrow),
     ).fetchall()
     events = db.execute(
         "SELECT action, entity, entity_id, actor, ts FROM events"
@@ -67,9 +71,9 @@ def index():
     ).fetchall()
     history = db.execute(
         "SELECT date(slot_start) AS day, COUNT(*) AS total FROM appointments"
-        " WHERE date(slot_start) BETWEEN ? AND ?"
+        " WHERE slot_start >= ? AND slot_start < ?"
         " GROUP BY day",
-        ((now - timedelta(days=6)).strftime("%Y-%m-%d"), today),
+        (week_start, tomorrow),
     ).fetchall()
     volume = {row["day"]: row["total"] for row in history}
     week = []

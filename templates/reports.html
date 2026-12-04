@@ -47,8 +47,8 @@
             <p>Every figure is calculated from appointment, queue and event records.</p>
         </div>
         <div class="rp-links">
-            <a href="/">Dashboard</a>
-            <a href="/appointments">Appointments</a>
+            <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+            <a href="{{ url_for('appointments.index') }}">Appointments</a>
             <a href="/queue">Queue board</a>
         </div>
     </div>
