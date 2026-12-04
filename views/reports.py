@@ -57,7 +57,6 @@ def index():
     ).fetchone()["minutes"]
     for row in warehouses:
         wait = waits.get(row["id"])
-        row["completed"] = row["completed"] or 0
         row["share"] = _share(row["completed"], row["total"])
         row["wait"] = round(wait, 1) if wait is not None else None
     return render_template(

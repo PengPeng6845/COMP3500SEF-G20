@@ -90,13 +90,13 @@ def index():
     finished = timing["finished"] or 0
     busy = docks["busy"] or 0
     utilization = _share(busy, docks["total"]) if docks["total"] else None
-    on_time = _share(timing["on_time"] or 0, timing["finished"] or 0) if timing["finished"] else None
+    on_time = _share(timing["on_time"] or 0, finished) if finished else None
     metrics = [
         {"label": "Appointments today", "value": booked, "note": "Scheduled for today"},
         {"label": "Completed today", "value": finished, "note": "Across all bookings"},
         {"label": "Vehicles in queue", "value": queued, "note": "Signed in today, not yet done"},
         {"label": "Dock utilization", "value": ("%d%%" % utilization) if utilization is not None else "—",
-         "note": "%d of %d docks busy" % (busy, docks["total"])},
+         "note": ("%d of %d docks busy" % (busy, docks["total"])) if docks["total"] else "No docks configured"},
         {"label": "On-time completion", "value": ("%d%%" % on_time) if on_time is not None else "—",
          "note": "Within %d minutes of slot end" % GRACE_MINUTES},
     ]
