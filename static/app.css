@@ -1,0 +1,77 @@
+/* The shared layout controls sizing while each page keeps its existing template. */
+:root {
+    --ink: #162a32;
+    --muted: #52656e;
+    --line: #d6e1e3;
+    --blue: #086760;
+    --accent: #086760;
+    --page: #f2f6f6;
+    --sidebar: #102a34;
+    --gutter: clamp(16px, 3vw, 36px);
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--page); font: 15px/1.5 Inter, "Segoe UI", Arial, sans-serif; }
+a { color: var(--blue); }
+:focus-visible { outline: 2px solid #247ab5; outline-offset: 3px; }
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 2; transform: translateY(-150%); padding: 8px 12px; background: white; }
+.skip-link:focus { transform: translateY(0); }
+
+.site-layout { display: grid; grid-template-columns: 206px minmax(0, 1fr); min-height: 100vh; }
+.site-header { background: var(--sidebar); color: white; padding: 28px 16px; }
+.site-brand { display: flex; align-items: center; gap: 10px; padding-inline: 5px; font-size: 17px; font-weight: 700; color: white; text-decoration: none; }
+.site-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: #b8f0de; color: var(--sidebar); font-size: 13px; }
+.site-header nav { display: grid; gap: 6px; margin-top: 30px; }
+.site-header nav a { padding: 10px 12px; border-radius: 7px; color: #e7f2f2; font-weight: 600; text-decoration: none; }
+.site-header nav a:hover { background: #1e414b; }
+.site-header nav a[aria-current] { background: #28515a; color: white; box-shadow: inset 3px 0 #a6e8d5; }
+.site-header a:focus-visible { outline-color: #a6e8d5; }
+.site-body { display: flex; flex-direction: column; min-width: 0; }
+.site-content, .site-footer { width: 100%; max-width: 1440px; margin-inline: auto; padding-inline: var(--gutter); }
+.site-content { flex: 1; min-width: 0; padding-block: 28px 38px; }
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; border-top: 1px solid var(--line); padding-block: 15px; color: var(--muted); font-size: 13px; }
+.flash { border: 1px solid #add9cd; background: #e7f5ee; color: #174e36; border-radius: 8px; padding: 10px 14px; margin: 0 0 18px; }
+.flash-error { border-color: #efbeb8; background: #fff0ed; color: #841e17; }
+
+/* Use existing classes to align headings and components and override local sizing rules. */
+.site-content :is(.dash, .apt, .rp) { --ink: #162a32; --muted: #52656e; --line: #d6e1e3; --blue: #086760; }
+.site-content :is(.dash-head, .apt-head, .rp-head) { margin-bottom: 20px; }
+.site-content > h1,
+.site-content :is(.dash-head, .apt-head, .rp-head) h1 {
+    margin: 0;
+    font-size: clamp(26px, 3vw, 36px);
+    line-height: 1.2;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+}
+.site-content > h1 { margin-bottom: 20px; }
+.site-content :is(.dash-card, .apt-card, .rp-card) { min-width: 0; border-radius: 12px; }
+.site-content .apt-card:has(> h2),
+.site-content :is(.dash-card, .rp-card) { padding: 16px; }
+.site-content :is(.dash-card, .apt-card, .rp-card):has(> table) { overflow-x: auto; }
+.site-content table { min-width: 270px; }
+.site-content .dash-table { min-width: 470px; }
+.site-content .apt-card:not(:has(> h2)) > .apt-table { min-width: 690px; }
+.site-content .apt-card:has(> h2) > .apt-table { min-width: 400px; }
+.site-content .apt-table :is(th, td) { white-space: nowrap; }
+.site-content .apt-table td:last-child { white-space: normal; }
+.site-content .apt-dock-form { flex-wrap: wrap; }
+.site-content .apt-dock-form select { min-width: 0; max-width: 100%; }
+.site-content .dash-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.site-content .rp-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); }
+.site-content .dash-week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+/* Keep the queue layout and apply the shared card border, corner radius and padding. */
+.site-content[data-section="queue"] > h1 + div > section { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+.site-content[data-section="queue"] > h1 + div > section > h2 { font-size: 16px; margin: 0 0 12px; }
+@media (max-width: 1000px) {
+    .site-content :is(.dash-row, .rp-row, .apt-grid) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 780px) {
+    .site-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .site-header { padding: 12px 16px; }
+    .site-header nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+    .site-header nav a { min-height: 44px; display: flex; align-items: center; }
+    .site-content { padding-top: 20px; }
+    .site-content .apt-field { max-width: 100%; }
+    .site-content .apt-field.grow { min-width: 0; flex-basis: 100%; }
+    .site-content .apt-field :is(input, select) { max-width: 100%; }
+}
