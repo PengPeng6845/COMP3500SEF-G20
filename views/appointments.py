@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
-from .common import get_db
+from .common import get_db, log_event
 
 bp = Blueprint("appointments", __name__, url_prefix="/appointments")
 
@@ -82,10 +82,7 @@ def actor_name():
 
 
 def write_event(db, entity, entity_id, action, note=""):
-    db.execute(
-        "INSERT INTO events (entity, entity_id, action, actor, ts, note) VALUES (?, ?, ?, ?, ?, ?)",
-        (entity, entity_id, action, actor_name(), now_text(), note),
-    )
+    log_event(db, entity, entity_id, action, actor_name(), note=note)
 
 
 def write_notification(db, appointment_id, kind, channel="in_app"):
@@ -324,8 +321,6 @@ def assign_dock(db, appointment, dock_id):
         raise ActionError(
             "Dock {} is already taken by {} in this slot.".format(dock["code"], clash["ref"])
         )
-    if dock["status"] == "BUSY" and appointment["status"] == "CHECKED_IN":
-        raise ActionError("Dock {} is busy with another job.".format(dock["code"]))
     updated = db.execute(
         "UPDATE appointments SET dock_id = ? WHERE id = ? AND status = ?",
         (dock_id, appointment["id"], appointment["status"]),
@@ -417,11 +412,7 @@ def index():
     query += " ORDER BY a.slot_start DESC, a.id DESC"
 
     rows = db.execute(query, params).fetchall()
-    appointments = []
-    for row in rows:
-        item = as_dict(row)
-        item["scheduled"] = (item["slot_start"] or "")[:10]
-        appointments.append(item)
+    appointments = [as_dict(row) for row in rows]
     return render_template(
         "appointments.html",
         appointments=appointments,

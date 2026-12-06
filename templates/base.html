@@ -8,12 +8,11 @@
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    {# Use the active Blueprint to highlight Appointments on both the list and detail pages. #}
     {% set sections = [
-        ('dashboard', 'Dashboard'),
-        ('appointments', 'Appointments'),
-        ('queue', 'Queue board'),
-        ('reports', 'Reports')
+        ('dashboard', '/', 'Dashboard'),
+        ('appointments', '/appointments', 'Appointments'),
+        ('queue', '/queue', 'Queue board'),
+        ('reports', '/reports', 'Reports')
     ] %}
     <div class="site-layout">
         <header class="site-header">
@@ -22,15 +21,14 @@
                 <span>Harbour LMS</span>
             </a>
             <nav aria-label="Main navigation">
-                {% for section, label in sections %}
-                <a href="{{ url_for(section ~ '.index') }}"
+                {% for section, href, label in sections %}
+                <a href="{{ href }}"
                    {% if request.blueprint == section %}aria-current="location"{% endif %}>{{ label }}</a>
                 {% endfor %}
             </nav>
         </header>
         <div class="site-body">
             <main class="site-content" id="main-content" tabindex="-1" data-section="{{ request.blueprint or '' }}">
-                {# Use Flask message categories so assistive technology can announce errors and updates. #}
                 {% for category, message in get_flashed_messages(with_categories=true) %}
                 <p class="flash flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
                     {{ message }}
