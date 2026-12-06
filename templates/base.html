@@ -8,7 +8,7 @@
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    {# 以 Blueprint 辨識目前區域，預約詳情也會標示在 Appointments 內。 #}
+    {# Use the active Blueprint to highlight Appointments on both the list and detail pages. #}
     {% set sections = [
         ('dashboard', 'Dashboard'),
         ('appointments', 'Appointments'),
@@ -30,7 +30,7 @@
         </header>
         <div class="site-body">
             <main class="site-content" id="main-content" tabindex="-1" data-section="{{ request.blueprint or '' }}">
-                {# 成功及錯誤提示沿用 Flask 分類，讓輔助技術讀出回應。 #}
+                {# Use Flask message categories so assistive technology can announce errors and updates. #}
                 {% for category, message in get_flashed_messages(with_categories=true) %}
                 <p class="flash flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
                     {{ message }}
@@ -40,7 +40,7 @@
             </main>
             <footer class="site-footer">
                 <span>Harbour LMS</span>
-                <span>COMP S350F · Group 20</span>
+                <span>COMP S350F &middot; Group 20</span>
             </footer>
         </div>
     </div>
