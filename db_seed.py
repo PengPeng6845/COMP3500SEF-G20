@@ -1,20 +1,3 @@
-"""Harbour LMS 示範資料（組員 E）。
-
-由 db.py 建表後呼叫，並在函式內 commit：
-
-    from db_seed import seed
-    seed(conn)
-
-直接執行會先呼叫 db.init_db() 重建結構，再填入資料：
-
-    python db_seed.py
-
-隨機數只用 random.Random(350020)，不碰全域 random。
-「今日」是 Asia/Hong_Kong（UTC+8，香港無日光節約）的日期。
-同一天、同一份程式，任何機器都會得到同一組資料。
-warehouses 已有資料時不會重灌；要重來就刪掉 lms.db。
-"""
-
 from __future__ import annotations
 
 import random
@@ -33,56 +16,63 @@ DOCKS = [
     ("D1-6", "BULK"),
 ]
 SERVICES = [
-    ("標準卸貨", 45, "DRY"),
-    ("快速越庫", 30, "DRY"),
-    ("冷鏈卸貨", 60, "COLD"),
-    ("散裝打盤", 90, "BULK"),
+    ("Standard Unloading", 45, "DRY"),
+    ("Express Cross-dock", 30, "DRY"),
+    ("Cold Chain Unloading", 60, "COLD"),
+    ("Bulk Palletizing", 90, "BULK"),
 ]
 CLIENTS = [
-    ("陳曉彤", "珠江電子有限公司", "陳小姐", "9123 4471"),
-    ("李俊傑", "港灣物流", "李先生", "6234 1108"),
-    ("張詠詩", "新界冷鏈", "張小姐", "9340 2281"),
-    ("王志強", "維多利亞散貨", "王先生", "5128 7740"),
-    ("劉家豪", "青衣快運", "劉先生", "6651 3092"),
-    ("周凱琳", "觀塘五金", "周小姐", "9782 4415"),
-    ("吳啟明", "沙田食品", "吳先生", "5430 8861"),
-    ("鄭慧妍", "屯門建材", "鄭小姐", "6127 5503"),
+    ("Chan Hiu Tung", "Pearl River Electronics Ltd", "Ms. Chan", "9123 4471"),
+    ("Lee Chun Kit", "Harbour Bay Logistics", "Mr. Lee", "6234 1108"),
+    ("Cheung Wing Sze", "New Territories Cold Chain", "Ms. Cheung", "9340 2281"),
+    ("Wong Chi Keung", "Victoria Bulk Trading", "Mr. Wong", "5128 7740"),
+    ("Lau Ka Ho", "Tsing Yi Express", "Mr. Lau", "6651 3092"),
+    ("Chow Hoi Lam", "Kwun Tong Hardware", "Ms. Chow", "9782 4415"),
+    ("Ng Kai Ming", "Sha Tin Foods", "Mr. Ng", "5430 8861"),
+    ("Cheng Wai Yin", "Tuen Mun Building Supplies", "Ms. Cheng", "6127 5503"),
 ]
 USERS = [
-    ("林國華", "gate.operator@hk-kc.example", "OPERATOR", "ACTIVE"),
-    ("黃美儀", "dock.operator@hk-kc.example", "OPERATOR", "ACTIVE"),
-    ("何柏文", "supervisor@hk-kc.example", "SUPERVISOR", "ACTIVE"),
-    ("張雅琳", "admin@hk-kc.example", "ADMIN", "ACTIVE"),
-    ("陳永康", "old.account@hk-kc.example", "OPERATOR", "SUSPENDED"),
+    ("Lam Kwok Wah", "gate.operator@hk-kc.example", "OPERATOR", "ACTIVE"),
+    ("Wong Mei Yee", "dock.operator@hk-kc.example", "OPERATOR", "ACTIVE"),
+    ("Ho Pak Man", "supervisor@hk-kc.example", "SUPERVISOR", "ACTIVE"),
+    ("Cheung Nga Lam", "admin@hk-kc.example", "ADMIN", "ACTIVE"),
+    ("Chan Wing Hong", "old.account@hk-kc.example", "OPERATOR", "SUSPENDED"),
 ]
-# 今日劇本。叫下一台應叫到 10:45 簽到、屯門建材、月台 D1-1 那張等待票。
-# dock, client, plate, service, arrive, slot, status, queue, flag
 TODAY_PLAN = [
-    ("D1-1", 0, "HG2001", "標準卸貨", "07:40", "08:00", "COMPLETED", "DONE", ""),
-    ("D1-6", 3, "VB6600", "散裝打盤", "07:50", "08:00", "COMPLETED", "DONE", ""),
-    ("D1-3", 1, "CH4182", "標準卸貨", "08:00", "08:15", "COMPLETED", "DONE", "late"),
-    ("D1-1", 4, "TY2291", "快速越庫", "09:05", "09:30", "CHECKED_IN", "SKIPPED", ""),
-    ("D1-2", 5, "KT7350", "標準卸貨", "09:35", "10:00", "IN_SERVICE", "IN_SERVICE", ""),
-    ("D1-4", 2, "CL9012", "冷鏈卸貨", "09:48", "10:00", "IN_SERVICE", "IN_SERVICE", ""),
-    ("D1-5", 6, "ST1568", "冷鏈卸貨", "10:30", "11:00", "CHECKED_IN", "CALLED", ""),
-    ("D1-1", 7, "TM2844", "標準卸貨", "10:45", "12:00", "CHECKED_IN", "WAITING", ""),
-    ("D1-3", 0, "HG8843", "標準卸貨", "11:00", "12:30", "CHECKED_IN", "WAITING", ""),
-    ("D1-6", 3, "VB2290", "散裝打盤", "11:25", "13:00", "CHECKED_IN", "WAITING", ""),
-    ("D1-2", 1, "CH1008", "標準卸貨", None, "08:00", "NO_SHOW", None, ""),
-    ("D1-4", 2, "CL5521", "冷鏈卸貨", None, "13:00", "CONFIRMED", None, "reschedule"),
-    ("D1-2", 4, "TY6604", "快速越庫", None, "14:00", "CONFIRMED", None, ""),
-    ("D1-5", 6, "ST7730", "冷鏈卸貨", None, "14:00", "REQUESTED", None, ""),
+    ("D1-1", 0, "HG2001", "Standard Unloading", "07:40", "08:00", "COMPLETED", "DONE", ""),
+    ("D1-6", 3, "VB6600", "Bulk Palletizing", "07:50", "08:00", "COMPLETED", "DONE", ""),
+    ("D1-3", 1, "CH4182", "Standard Unloading", "08:00", "08:15", "COMPLETED", "DONE", "late"),
+    ("D1-1", 4, "TY2291", "Express Cross-dock", "09:05", "09:30", "CHECKED_IN", "SKIPPED", ""),
+    ("D1-2", 5, "KT7350", "Standard Unloading", "09:35", "10:00", "IN_SERVICE", "IN_SERVICE", ""),
+    ("D1-4", 2, "CL9012", "Cold Chain Unloading", "09:48", "10:00", "IN_SERVICE", "IN_SERVICE", ""),
+    ("D1-5", 6, "ST1568", "Cold Chain Unloading", "10:30", "11:00", "CHECKED_IN", "CALLED", ""),
+    ("D1-1", 7, "TM2844", "Standard Unloading", "10:45", "12:00", "CHECKED_IN", "WAITING", ""),
+    ("D1-3", 0, "HG8843", "Standard Unloading", "11:00", "12:30", "CHECKED_IN", "WAITING", ""),
+    ("D1-6", 3, "VB2290", "Bulk Palletizing", "11:25", "13:00", "CHECKED_IN", "WAITING", ""),
+    ("D1-2", 1, "CH1008", "Standard Unloading", None, "08:00", "NO_SHOW", None, ""),
+    ("D1-4", 2, "CL5521", "Cold Chain Unloading", None, "13:00", "CONFIRMED", None, "reschedule"),
+    ("D1-2", 4, "TY6604", "Express Cross-dock", None, "14:00", "CONFIRMED", None, ""),
+    ("D1-5", 6, "ST7730", "Cold Chain Unloading", None, "14:00", "REQUESTED", None, ""),
 ]
-PLACES = ["深圳", "東莞", "廣州", "香港國際機場", "葵涌", "屯門碼頭", "觀塘", "沙田"]
-GATE, DOCK_OP, SUPER = "林國華", "黃美儀", "何柏文"
+PLACES = [
+    "Shenzhen",
+    "Dongguan",
+    "Guangzhou",
+    "Hong Kong International Airport",
+    "Kwai Chung",
+    "Tuen Mun Pier",
+    "Kwun Tong",
+    "Sha Tin",
+]
+GATE, DOCK_OP, SUPER = "Lam Kwok Wah", "Wong Mei Yee", "Ho Pak Man"
+ADMIN = "Cheung Nga Lam"
 
 
 def hong_kong_today():
     return datetime.now(HK).date()
 
 
-def seed(conn: sqlite3.Connection, today=None) -> None:
-    """填入示範資料。資料表必須已存在。成功後 commit。"""
+def seed(conn: sqlite3.Connection, today=None) -> bool:
     conn.execute("PRAGMA foreign_keys = ON")
     missing = [
         name
@@ -93,9 +83,12 @@ def seed(conn: sqlite3.Connection, today=None) -> None:
         if name not in _tables(conn)
     ]
     if missing:
-        raise RuntimeError("db_seed 需要已建立的資料表，缺少：" + "、".join(missing))
+        raise RuntimeError(
+            "db_seed needs an existing schema; missing tables: " + ", ".join(missing)
+        )
     if conn.execute("SELECT COUNT(*) FROM warehouses").fetchone()[0]:
-        return
+        print("Demo data already present, nothing seeded")
+        return False
 
     rng = random.Random(SEED)
     today = today or hong_kong_today()
@@ -121,14 +114,15 @@ def seed(conn: sqlite3.Connection, today=None) -> None:
     _flush(ctx)
     _refresh_dock_status(conn)
     conn.commit()
+    return True
 
 
 def _masters(ctx):
     conn = ctx["conn"]
     wh = _insert(conn, "warehouses", {
         "code": "HK-KC",
-        "name": "葵涌倉庫",
-        "city": "香港",
+        "name": "Kwai Chung Warehouse",
+        "city": "Hong Kong",
     })
     ctx["warehouse_id"] = wh
     for code, dock_type in DOCKS:
@@ -169,14 +163,13 @@ def _masters(ctx):
                 "entity": "user",
                 "entity_id": user_id,
                 "action": "SUSPENDED",
-                "actor": "張雅琳",
+                "actor": ADMIN,
                 "ts": _fmt(_at(ctx["today"], "08:00") - timedelta(days=10)),
-                "note": "停用帳號",
+                "note": "Account suspended",
             })
 
 
 def _day(ctx, day, future: bool):
-    # 星期日不排班。今日劇本不受這條影響。
     if day.weekday() == 6:
         return
     starts = ("10:00",) if future else ("08:30", "13:30")
@@ -249,7 +242,7 @@ def _schedule(
     plate = plate or _plate(rng, ctx["used"])
     origin = rng.choice(PLACES)
     destination = rng.choice([p for p in PLACES if p != origin])
-    note = "已改期至所示時段" if flag == "reschedule" else None
+    note = "Rescheduled to the current slot" if flag == "reschedule" else None
     ref = f"APT-{day.year}-{ctx['seq']:04d}"
     ctx["seq"] += 1
 
@@ -326,49 +319,49 @@ def _audit(
     def note_ok(kind, ts):
         notices.append((kind, _fmt(ts)))
 
-    ev("appointment", None, "REQUESTED", SUPER, created, "建立預約")
-    ev("appointment", None, "DOCK_ASSIGNED", DOCK_OP, created + timedelta(minutes=10), f"指派月台 {dock_code}")
+    ev("appointment", None, "REQUESTED", SUPER, created, "Booking created")
+    ev("appointment", None, "DOCK_ASSIGNED", DOCK_OP, created + timedelta(minutes=10), f"Dock {dock_code} assigned")
     if status in ("REQUESTED", "CANCELLED"):
         if status == "CANCELLED":
-            ev("appointment", None, "CANCELLED", GATE, mark_ts, "取消預約")
+            ev("appointment", None, "CANCELLED", GATE, mark_ts, "Booking cancelled")
         return events, notices
 
-    ev("appointment", None, "CONFIRMED", SUPER, confirmed, "確認預約")
+    ev("appointment", None, "CONFIRMED", SUPER, confirmed, "Booking confirmed")
     note_ok("BOOKING_CONFIRMED", confirmed)
     if flag == "reschedule":
         moved = confirmed + timedelta(minutes=30)
-        ev("appointment", None, "RESCHEDULED", SUPER, moved, "改期至目前時段")
+        ev("appointment", None, "RESCHEDULED", SUPER, moved, "Rescheduled to the current slot")
         note_ok("RESCHEDULED", moved)
     if status == "NO_SHOW":
-        ev("appointment", None, "NO_SHOW", GATE, mark_ts, "超過寬限時間未到場")
+        ev("appointment", None, "NO_SHOW", GATE, mark_ts, "No arrival within the grace period")
         note_ok("NO_SHOW_WARNING", mark_ts)
         return events, notices
     if status == "CONFIRMED":
         return events, notices
 
-    ev("appointment", None, "CHECKED_IN", GATE, checkin, "閘口簽到")
-    ev("queue_ticket", None, "WAITING", GATE, checkin, "發出排隊票")
+    ev("appointment", None, "CHECKED_IN", GATE, checkin, "Gate check-in")
+    ev("queue_ticket", None, "WAITING", GATE, checkin, "Queue ticket issued")
     if queue == "SKIPPED":
-        ev("queue_ticket", None, "SKIPPED", GATE, closed, "跳過排隊")
+        ev("queue_ticket", None, "SKIPPED", GATE, closed, "Queue ticket skipped")
         note_ok("NO_SHOW_WARNING", closed)
         return events, notices
     if queue == "WAITING":
         return events, notices
 
-    ev("queue_ticket", None, "CALLED", GATE, called, "叫號")
+    ev("queue_ticket", None, "CALLED", GATE, called, "Called to the dock")
     note_ok("QUEUE_CALLED", called)
     if queue == "CALLED":
         return events, notices
 
-    ev("appointment", None, "IN_SERVICE", DOCK_OP, started, "開始作業")
-    ev("queue_ticket", None, "IN_SERVICE", DOCK_OP, started, "開始作業")
-    ev("dock", dock_id, "BUSY", DOCK_OP, started, f"{dock_code} 開始作業")
+    ev("appointment", None, "IN_SERVICE", DOCK_OP, started, "Work started")
+    ev("queue_ticket", None, "IN_SERVICE", DOCK_OP, started, "Work started")
+    ev("dock", dock_id, "BUSY", DOCK_OP, started, f"Dock {dock_code} work started")
     if queue == "IN_SERVICE":
         return events, notices
 
-    ev("appointment", None, "COMPLETED", DOCK_OP, completed, "完成作業")
-    ev("queue_ticket", None, "DONE", DOCK_OP, completed, "完成作業")
-    ev("dock", dock_id, "FREE", DOCK_OP, completed, f"{dock_code} 恢復空閒")
+    ev("appointment", None, "COMPLETED", DOCK_OP, completed, "Work completed")
+    ev("queue_ticket", None, "DONE", DOCK_OP, completed, "Work completed")
+    ev("dock", dock_id, "FREE", DOCK_OP, completed, f"Dock {dock_code} released")
     return events, notices
 
 
@@ -458,7 +451,7 @@ def _insert(conn, table, row: dict):
     cols = _cols(conn, table)
     use = [(key, value) for key, value in row.items() if key in cols]
     if not use:
-        raise RuntimeError(f"{table} 沒有可寫入的欄位")
+        raise RuntimeError(f"table {table} has no writable column")
     names = ", ".join(key for key, _ in use)
     marks = ", ".join("?" for _ in use)
     cur = conn.execute(
@@ -469,7 +462,6 @@ def _insert(conn, table, row: dict):
 
 
 def main():
-    """重建 db.py 的結構，再填入示範資料。"""
     import db
 
     db.init_db(verbose=False)
@@ -478,7 +470,7 @@ def main():
         seed(conn)
     finally:
         conn.close()
-    print("示範資料已填入:", db.DB_PATH)
+    print("Demo data seeded:", db.DB_PATH)
     conn = db.get_conn()
     try:
         for table in (

@@ -1,4 +1,3 @@
-/* The shared layout controls sizing while each page keeps its existing template. */
 :root {
     --ink: #162a32;
     --muted: #52656e;
@@ -32,7 +31,6 @@ a { color: var(--blue); }
 .flash { border: 1px solid #add9cd; background: #e7f5ee; color: #174e36; border-radius: 8px; padding: 10px 14px; margin: 0 0 18px; }
 .flash-error { border-color: #efbeb8; background: #fff0ed; color: #841e17; }
 
-/* Use existing classes to align headings and components and override local sizing rules. */
 .site-content :is(.dash, .apt, .rp) { --ink: #162a32; --muted: #52656e; --line: #d6e1e3; --blue: #086760; }
 .site-content :is(.dash-head, .apt-head, .rp-head) { margin-bottom: 20px; }
 .site-content > h1,
@@ -59,7 +57,7 @@ a { color: var(--blue); }
 .site-content .dash-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 .site-content .rp-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); }
 .site-content .dash-week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-/* Keep the queue layout and apply the shared card border, corner radius and padding. */
+
 .site-content[data-section="queue"] > h1 + div > section { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: white; }
 .site-content[data-section="queue"] > h1 + div > section > h2 { font-size: 16px; margin: 0 0 12px; }
 @media (max-width: 1000px) {

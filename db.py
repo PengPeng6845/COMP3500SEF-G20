@@ -1,21 +1,8 @@
-"""
-db.py -- Database schema (Harbour LMS / COMP 3500SEF Group 20)
-
-Per requirements v3, this file is the "Database Structure" module:
-  1. Tables, column constraints, foreign keys, indexes, triggers (Chapter 6 + 3.8 formats)
-  2. Connection and transaction helper functions
-
-Sample data lives in db_seed.py (a separate module); this file only defines the schema.
-
-Usage:
-  python db.py                       # (re)create an empty lms.db schema
-  from db import get_conn, transaction
-  LMS_DB=/path/to/x.db python db.py  # override the database path via env var
-"""
 from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 from contextlib import contextmanager
 
 DB_PATH = os.environ.get(
@@ -23,7 +10,6 @@ DB_PATH = os.environ.get(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "lms.db"),
 )
 
-# Enumerated values (3.8.4)
 APPT_STATUSES = ("REQUESTED", "CONFIRMED", "CHECKED_IN", "IN_SERVICE",
                  "COMPLETED", "CANCELLED", "NO_SHOW")
 TICKET_STATUSES = ("WAITING", "CALLED", "IN_SERVICE", "DONE", "SKIPPED")
@@ -37,14 +23,11 @@ NOTIF_CHANNELS = ("email", "sms", "in_app")
 
 
 def _in(values):
-    """Turn a tuple into a SQL IN list string: ('A', 'B')."""
     return "(" + ", ".join("'%s'" % v for v in values) + ")"
 
 
-# -- Connection and transaction helpers -----------------------------------
-def get_conn():
-    """Open a connection (foreign keys enabled, rows accessible like dicts)."""
-    conn = sqlite3.connect(DB_PATH)
+def get_conn(path=None):
+    conn = sqlite3.connect(path or DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -52,7 +35,6 @@ def get_conn():
 
 @contextmanager
 def transaction(conn):
-    """with transaction(conn) as c: ...  -> commit on success, rollback on error."""
     try:
         yield conn
         conn.commit()
@@ -61,7 +43,6 @@ def transaction(conn):
         raise
 
 
-# -- Tables --------------------------------------------------------------
 SCHEMA = f"""
 PRAGMA foreign_keys = ON;
 
@@ -194,8 +175,21 @@ END;
 """
 
 
+def has_schema(path=None):
+    target = path or DB_PATH
+    if not os.path.exists(target):
+        return False
+    conn = get_conn(target)
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'warehouses'"
+        ).fetchone()
+    finally:
+        conn.close()
+    return row is not None
+
+
 def init_db(verbose=True):
-    """(Re)create the database schema (deletes any existing file). Run db_seed.py for sample data."""
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     conn = get_conn()
@@ -208,5 +202,41 @@ def init_db(verbose=True):
         print("Database schema created:", DB_PATH)
 
 
+def seed_demo_data(verbose=True):
+    import db_seed
+
+    conn = get_conn()
+    try:
+        filled = conn.execute("SELECT COUNT(*) FROM warehouses").fetchone()[0]
+        if filled:
+            if verbose:
+                print("Demo data already present, database kept:", DB_PATH)
+            return False
+        db_seed.seed(conn)
+    finally:
+        conn.close()
+    if verbose:
+        print("Demo data filled:", DB_PATH)
+    return True
+
+
+def init_or_seed(verbose=True):
+    if has_schema():
+        if verbose:
+            print("Existing database kept:", DB_PATH)
+        return seed_demo_data(verbose)
+    init_db(verbose=verbose)
+    return seed_demo_data(verbose)
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--reset" in argv:
+        init_db()
+        seed_demo_data()
+    else:
+        init_or_seed()
+
+
 if __name__ == "__main__":
-    init_db()
+    main()
