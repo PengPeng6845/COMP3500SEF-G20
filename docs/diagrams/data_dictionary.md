@@ -1,215 +1,215 @@
-# Harbour LMS 資料字典（組員 E）
+# Harbour LMS data dictionary (demo data)
 
-示範資料由 `db_seed.py` 寫入。本文件說明九張表的欄位，以及示範庫裡固定會出現的內容。表結構以需求說明書第 6 章與第 3.8 節為準；`db.py` 建表後呼叫 `seed(conn)`。
+The demo data is written by `db_seed.py`. This document describes the columns of the nine tables and the fixed content that the demo database always contains. The table structure follows chapter 6 and section 3.8 of the requirements; `db.py` creates the schema and then calls `seed(conn)`.
 
-## 怎麼灌進資料庫
+## How it is loaded
 
-`db.py` 建完表、尚未 commit 或已 commit 都可以，只要九張表存在且 `warehouses` 是空的：
+The tables may be uncommitted or committed; the only requirement is that the nine tables exist and `warehouses` is empty:
 
 ```python
 from db_seed import seed
 seed(conn)
 ```
 
-`seed` 成功後會自己 `commit`。`warehouses` 已有資料時直接返回，不會重灌。要重來就刪掉 `lms.db` 再執行 `python db.py`。
+`seed` commits on success. When `warehouses` already holds rows it prints a notice, returns `False` and does not seed again. To start over, delete `lms.db` and run `python db.py`.
 
-隨機數只用 `random.Random(350020)`，不碰全域 `random`。「今日」是 `Asia/Hong_Kong`（UTC+8）的日期。同一天、同一份程式，任何機器得到同一組列。可以直接傳入日期做重現：`seed(conn, date(2026, 12, 4))`。
+Randomness comes only from `random.Random(350020)`; the global `random` module is never touched. "Today" is the date in `Asia/Hong_Kong` (UTC+8). On the same day, the same code produces the same rows on every machine. A date can be passed in to reproduce a given day: `seed(conn, date(2026, 12, 4))`.
 
-## 示範庫裡有什麼
+## What the demo database contains
 
-| 項目 | 內容 |
+| Item | Content |
 | --- | --- |
-| 倉庫 | 1 間：`HK-KC` 葵涌倉庫，香港 |
-| 月台 | 6 個：`D1-1` `D1-2` `D1-3` 常溫，`D1-4` `D1-5` 冷鏈，`D1-6` 散裝。作業中的月台為 `BUSY`，其餘 `FREE` |
-| 服務 | 標準卸貨 45 分／常溫、快速越庫 30 分／常溫、冷鏈卸貨 60 分／冷鏈、散裝打盤 90 分／散裝 |
-| 客戶 | 8 間公司，見下方名單 |
-| 使用者 | 閘口操作員林國華、月台操作員黃美儀、主管何柏文、管理員張雅琳，皆為 `ACTIVE`。另有已停用操作員陳永康，並有一筆 `SUSPENDED` 事件 |
-| 歷史 | 今日往前 21 天（三週）。星期日不排班；其餘日子每個月台上午 08:30、下午 13:30 各一筆 |
-| 未來 | 今日往後 14 天（兩週）。星期日不排班；其餘日子每個月台 10:00 一筆，狀態只有 `REQUESTED` 或 `CONFIRMED` |
-| 今日 | 下面 14 筆固定劇本，不走隨機 |
+| Warehouse | 1: `HK-KC` Kwai Chung Warehouse, Hong Kong |
+| Docks | 6: `D1-1` `D1-2` `D1-3` DRY, `D1-4` `D1-5` COLD, `D1-6` BULK. A dock running a job is `BUSY`, the others are `FREE` |
+| Services | Standard Unloading 45 min / DRY, Express Cross-dock 30 min / DRY, Cold Chain Unloading 60 min / COLD, Bulk Palletizing 90 min / BULK |
+| Clients | 8 companies, listed below |
+| Users | Gate operator Lam Kwok Wah, dock operator Wong Mei Yee, supervisor Ho Pak Man and administrator Cheung Nga Lam, all `ACTIVE`. A fifth operator, Chan Wing Hong, is `SUSPENDED` and has one `SUSPENDED` event |
+| History | 21 days before today. Sundays are skipped; on every other day each dock has one job at 08:30 and one at 13:30 |
+| Future | 14 days after today. Sundays are skipped; on every other day each dock has one job at 10:00, with status `REQUESTED` or `CONFIRMED` |
+| Today | The 14 fixed rows below; no randomness is used |
 
-以 2026-12-04 為今日時，全庫為 302 筆預約、197 張排隊票、466 筆通知、2625 筆事件。歷史狀態大約七成五準時完成、一成逾時完成（`completed_at` 晚於 `slot_end` 加 15 分鐘）、其餘取消或未到場。換一天，星期日的位置會改變歷史筆數的分布，今日劇本不變。
+With 2026-12-04 as today the database holds 302 appointments, 197 queue tickets, 466 notifications and 2625 events. History is roughly 75% on-time completions, 10% late completions (`completed_at` after `slot_end` plus the 15 minute grace) and the rest cancelled or no-show. On another date the weekday layout shifts the history counts; today's scenario never changes.
 
-服務的月台類型一定與所指派月台相同。同一月台的時段不重疊。車牌存成大寫、去掉空白與連字號。預約編號 `APT-年份-四位流水號`，排隊號碼 `Q月日-兩位當日序號`。
+A service always uses a dock of the same type. Slots on one dock never overlap. Plates are stored in upper case with spaces and hyphens removed. A booking reference is `APT-YYYY-NNNN`; a queue number is `QMMDD-NN`, restarting at 01 every day.
 
-通知只寫 `in_app`。`BOOKING_CONFIRMED` 在確認時寫入，`QUEUE_CALLED` 在叫號時寫入，`NO_SHOW_WARNING` 在未到場或跳過時寫入，`RESCHEDULED` 只出現在今日那筆改期預約。`REMINDER` 留給 v1.1，示範資料不產生。每一筆狀態變更都有對應的 `events` 列，只新增、不修改。
+Notifications are written with channel `in_app` only. `BOOKING_CONFIRMED` is written when a booking is confirmed, `QUEUE_CALLED` when a ticket is called, `NO_SHOW_WARNING` on a no-show or a skipped ticket, and `RESCHEDULED` only on today's rescheduled booking. `REMINDER` is reserved for v1.1 and never produced by the demo data. Every status change has a matching row in `events`, which is append-only.
 
-若資料表沒有 `weight_kg`、`fee`、`origin`、`destination`、`note` 或 `phone`，種子會跳過該欄；有這些欄（且為必填）時會寫入。`fee` 在需求書第 3.8.3 節，ER 圖未列出。
+When a table lacks `weight_kg`, `fee`, `origin`, `destination`, `note` or `phone`, the seed skips that column; when the column exists and is required, it is filled. `fee` comes from section 3.8.3 of the requirements and is not part of the ER diagram.
 
-### 客戶
+### Clients
 
-| 姓名 | 公司 | 聯絡人 | 電話 |
+| Name | Company | Contact | Phone |
 | --- | --- | --- | --- |
-| 陳曉彤 | 珠江電子有限公司 | 陳小姐 | 9123 4471 |
-| 李俊傑 | 港灣物流 | 李先生 | 6234 1108 |
-| 張詠詩 | 新界冷鏈 | 張小姐 | 9340 2281 |
-| 王志強 | 維多利亞散貨 | 王先生 | 5128 7740 |
-| 劉家豪 | 青衣快運 | 劉先生 | 6651 3092 |
-| 周凱琳 | 觀塘五金 | 周小姐 | 9782 4415 |
-| 吳啟明 | 沙田食品 | 吳先生 | 5430 8861 |
-| 鄭慧妍 | 屯門建材 | 鄭小姐 | 6127 5503 |
+| Chan Hiu Tung | Pearl River Electronics Ltd | Ms. Chan | 9123 4471 |
+| Lee Chun Kit | Harbour Bay Logistics | Mr. Lee | 6234 1108 |
+| Cheung Wing Sze | New Territories Cold Chain | Ms. Cheung | 9340 2281 |
+| Wong Chi Keung | Victoria Bulk Trading | Mr. Wong | 5128 7740 |
+| Lau Ka Ho | Tsing Yi Express | Mr. Lau | 6651 3092 |
+| Chow Hoi Lam | Kwun Tong Hardware | Ms. Chow | 9782 4415 |
+| Ng Kai Ming | Sha Tin Foods | Mr. Ng | 5430 8861 |
+| Cheng Wai Yin | Tuen Mun Building Supplies | Ms. Cheng | 6127 5503 |
 
-### 今日劇本
+### Today's scenario
 
-排隊號碼的月日隨「今日」改變。下表是 2026-12-04 的號碼。叫下一台應叫到最早簽到的 `WAITING` 票：`Q1204-08`、屯門建材、`TM2844`、月台 `D1-1`。當時 `D1-2` 與 `D1-4` 為 `BUSY`。
+The month and day inside a queue number follow "today"; the table shows the numbers for 2026-12-04. Call Next should pick the earliest signed-in `WAITING` ticket: `Q1204-08`, Tuen Mun Building Supplies, `TM2844`, dock `D1-1`. At that moment `D1-2` and `D1-4` are `BUSY`.
 
-| 時段 | 月台 | 車牌 | 公司 | 服務 | 預約狀態 | 排隊票 |
+| Slot | Dock | Plate | Company | Service | Booking status | Queue ticket |
 | --- | --- | --- | --- | --- | --- | --- |
-| 08:00–08:45 | D1-2 | CH1008 | 港灣物流 | 標準卸貨 | NO_SHOW | — |
-| 08:00–08:45 | D1-1 | HG2001 | 珠江電子有限公司 | 標準卸貨 | COMPLETED | Q1204-01 DONE |
-| 08:00–09:30 | D1-6 | VB6600 | 維多利亞散貨 | 散裝打盤 | COMPLETED | Q1204-02 DONE |
-| 08:15–09:00 | D1-3 | CH4182 | 港灣物流 | 標準卸貨 | COMPLETED（逾時） | Q1204-03 DONE |
-| 09:30–10:00 | D1-1 | TY2291 | 青衣快運 | 快速越庫 | CHECKED_IN | Q1204-04 SKIPPED |
-| 10:00–10:45 | D1-2 | KT7350 | 觀塘五金 | 標準卸貨 | IN_SERVICE | Q1204-05 IN_SERVICE |
-| 10:00–11:00 | D1-4 | CL9012 | 新界冷鏈 | 冷鏈卸貨 | IN_SERVICE | Q1204-06 IN_SERVICE |
-| 11:00–12:00 | D1-5 | ST1568 | 沙田食品 | 冷鏈卸貨 | CHECKED_IN | Q1204-07 CALLED |
-| 12:00–12:45 | D1-1 | TM2844 | 屯門建材 | 標準卸貨 | CHECKED_IN | Q1204-08 WAITING |
-| 12:30–13:15 | D1-3 | HG8843 | 珠江電子有限公司 | 標準卸貨 | CHECKED_IN | Q1204-09 WAITING |
-| 13:00–14:30 | D1-6 | VB2290 | 維多利亞散貨 | 散裝打盤 | CHECKED_IN | Q1204-10 WAITING |
-| 13:00–14:00 | D1-4 | CL5521 | 新界冷鏈 | 冷鏈卸貨 | CONFIRMED（已改期） | — |
-| 14:00–14:30 | D1-2 | TY6604 | 青衣快運 | 快速越庫 | CONFIRMED | — |
-| 14:00–15:00 | D1-5 | ST7730 | 沙田食品 | 冷鏈卸貨 | REQUESTED | — |
+| 08:00-08:45 | D1-2 | CH1008 | Harbour Bay Logistics | Standard Unloading | NO_SHOW | - |
+| 08:00-08:45 | D1-1 | HG2001 | Pearl River Electronics Ltd | Standard Unloading | COMPLETED | Q1204-01 DONE |
+| 08:00-09:30 | D1-6 | VB6600 | Victoria Bulk Trading | Bulk Palletizing | COMPLETED | Q1204-02 DONE |
+| 08:15-09:00 | D1-3 | CH4182 | Harbour Bay Logistics | Standard Unloading | COMPLETED (late) | Q1204-03 DONE |
+| 09:30-10:00 | D1-1 | TY2291 | Tsing Yi Express | Express Cross-dock | CHECKED_IN | Q1204-04 SKIPPED |
+| 10:00-10:45 | D1-2 | KT7350 | Kwun Tong Hardware | Standard Unloading | IN_SERVICE | Q1204-05 IN_SERVICE |
+| 10:00-11:00 | D1-4 | CL9012 | New Territories Cold Chain | Cold Chain Unloading | IN_SERVICE | Q1204-06 IN_SERVICE |
+| 11:00-12:00 | D1-5 | ST1568 | Sha Tin Foods | Cold Chain Unloading | CHECKED_IN | Q1204-07 CALLED |
+| 12:00-12:45 | D1-1 | TM2844 | Tuen Mun Building Supplies | Standard Unloading | CHECKED_IN | Q1204-08 WAITING |
+| 12:30-13:15 | D1-3 | HG8843 | Pearl River Electronics Ltd | Standard Unloading | CHECKED_IN | Q1204-09 WAITING |
+| 13:00-14:30 | D1-6 | VB2290 | Victoria Bulk Trading | Bulk Palletizing | CHECKED_IN | Q1204-10 WAITING |
+| 13:00-14:00 | D1-4 | CL5521 | New Territories Cold Chain | Cold Chain Unloading | CONFIRMED (rescheduled) | - |
+| 14:00-14:30 | D1-2 | TY6604 | Tsing Yi Express | Express Cross-dock | CONFIRMED | - |
+| 14:00-15:00 | D1-5 | ST7730 | Sha Tin Foods | Cold Chain Unloading | REQUESTED | - |
 
-## 資料表
+## Tables
 
-時間一律存文字 `yyyy-MM-dd HH:mm`（不含秒，與 `db.py` 的時段檢查一致），時區是香港本地時間，不另存時區欄位。主鍵 `id` 由資料庫自動遞增，不可由使用者指定。
+Timestamps are stored as text in `yyyy-MM-dd HH:mm` (no seconds, matching the slot check in `db.py`); the time zone is Hong Kong local time and no time zone column is stored. The `id` primary key is assigned by the database and cannot be set by a user.
 
 ### warehouses
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| code | TEXT | 是 | 倉庫代碼，全庫唯一。格式：兩碼地區-兩碼簡稱，大寫，不含空白。例：`HK-KC` |
-| name | TEXT | 是 | 倉庫名稱。例：葵涌倉庫 |
-| city | TEXT | 是 | 城市。例：香港 |
+| id | INTEGER | yes | Primary key |
+| code | TEXT | yes | Warehouse code, unique. Two letters for the region, a hyphen, two letters for the site, upper case, no spaces. Example: `HK-KC` |
+| name | TEXT | yes | Warehouse name. Example: Kwai Chung Warehouse |
+| city | TEXT | yes | City. Example: Hong Kong |
 
-v1 只使用一間倉庫。
+Version 1 uses a single warehouse.
 
 ### docks
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| warehouse_id | INTEGER | 是 | 外鍵 → warehouses.id。同一倉庫內 `code` 唯一 |
-| code | TEXT | 是 | 月台代碼。格式 `D` + 倉庫序號 + `-` + 月台序號。例：`D1-2` |
-| dock_type | TEXT | 是 | `DRY` 常溫、`COLD` 冷鏈、`BULK` 散裝 |
-| status | TEXT | 是 | `FREE` 空閒、`BUSY` 作業中。由開始作業與完成作業切換 |
+| id | INTEGER | yes | Primary key |
+| warehouse_id | INTEGER | yes | Foreign key to warehouses.id. `code` is unique within a warehouse |
+| code | TEXT | yes | Dock code, `D` plus the warehouse number, a hyphen and the dock number. Example: `D1-2` |
+| dock_type | TEXT | yes | `DRY`, `COLD` or `BULK` |
+| status | TEXT | yes | `FREE` when idle, `BUSY` while a job runs. Switched by start work and complete work |
 
 ### services
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| name | TEXT | 是 | 服務名稱。例：標準卸貨 |
-| duration_min | INTEGER | 是 | 預設作業時間，5–480 分鐘。`slot_end = slot_start + duration_min` |
-| dock_type | TEXT | 是 | 必須指派同類型月台。`DRY`、`COLD`、`BULK` |
+| id | INTEGER | yes | Primary key |
+| name | TEXT | yes | Service name. Example: Standard Unloading |
+| duration_min | INTEGER | yes | Default job time, 5 to 480 minutes. `slot_end = slot_start + duration_min` |
+| dock_type | TEXT | yes | The assigned dock must have the same type: `DRY`, `COLD` or `BULK` |
 
 ### clients
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| name | TEXT | 是 | 客戶名，1–60 字。例：陳曉彤 |
-| company | TEXT | 是 | 公司名稱，1–80 字。例：珠江電子有限公司 |
-| contact | TEXT | 是 | 聯絡人，1–40 字。例：陳小姐 |
-| phone | TEXT | 否 | 8–20 字，至少 8 位數字，可含空白、`+`、`-`、括號 |
+| id | INTEGER | yes | Primary key |
+| name | TEXT | yes | Client name, 1 to 60 characters. Example: Chan Hiu Tung |
+| company | TEXT | yes | Company name, 1 to 80 characters. Example: Pearl River Electronics Ltd |
+| contact | TEXT | yes | Contact person, 1 to 40 characters. Example: Ms. Chan |
+| phone | TEXT | no | 8 to 20 characters with at least 8 digits; spaces, `+`, `-` and brackets are allowed |
 
 ### users
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| name | TEXT | 是 | 顯示名稱，同時寫進 `events.actor` |
-| email | TEXT | 是 | 小寫，全庫唯一，最長 120。例：`gate.operator@hk-kc.example` |
-| role | TEXT | 是 | `OPERATOR`、`SUPERVISOR`、`ADMIN` |
-| warehouse_id | INTEGER | 是 | 外鍵 → warehouses.id |
-| status | TEXT | 是 | `ACTIVE`、`SUSPENDED`。停用與恢復由管理員執行，並寫入 events |
+| id | INTEGER | yes | Primary key |
+| name | TEXT | yes | Display name, also written to `events.actor` |
+| email | TEXT | yes | Lower case, unique, at most 120 characters. Example: `gate.operator@hk-kc.example` |
+| role | TEXT | yes | `OPERATOR`, `SUPERVISOR` or `ADMIN` |
+| warehouse_id | INTEGER | yes | Foreign key to warehouses.id |
+| status | TEXT | yes | `ACTIVE` or `SUSPENDED`. Suspend and reactivate are done by the administrator and written to events |
 
-v1 不預先配置密碼，登入留到 v1.1。陳永康為 `SUSPENDED`，其餘為 `ACTIVE`。停用事件的執行者是張雅琳。
+Version 1 stores no password; login arrives in v1.1. Chan Wing Hong is `SUSPENDED` and the other four are `ACTIVE`. The suspension event was written by Cheung Nga Lam.
 
 ### appointments
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| ref | TEXT | 是 | 預約編號，全庫唯一，不可修改。`APT-YYYY-NNNN`，例：`APT-2026-0224` |
-| client_id | INTEGER | 是 | 外鍵 → clients.id |
-| warehouse_id | INTEGER | 是 | 外鍵 → warehouses.id |
-| dock_id | INTEGER | 否 | 外鍵 → docks.id。示範資料每一筆都已指派 |
-| service_id | INTEGER | 是 | 外鍵 → services.id |
-| slot_start | TEXT | 是 | 時段開始 |
-| slot_end | TEXT | 是 | 時段結束。同一月台不可與另一筆有效預約重疊 |
-| plate | TEXT | 是 | 車牌，4–8 碼，只含 `A–Z` 與 `0–9`。例：`HG2001` |
-| origin | TEXT | 是 | 起點，1–60 字 |
-| destination | TEXT | 是 | 終點，1–60 字，與起點不同 |
-| weight_kg | REAL | 是 | 0.1–30000，最多一位小數 |
-| status | TEXT | 是 | 見下方預約狀態 |
-| created_at | TEXT | 是 | 建立時間 |
-| checked_in_at | TEXT | 否 | 簽到時間。`CHECKED_IN`、`IN_SERVICE`、`COMPLETED` 才有值 |
-| completed_at | TEXT | 否 | 完成時間。只有 `COMPLETED` 有值 |
-| note | TEXT | 否 | 最多 200 字。改期那筆為「已改期至所示時段」 |
+| id | INTEGER | yes | Primary key |
+| ref | TEXT | yes | Booking reference, unique, immutable. `APT-YYYY-NNNN`, example `APT-2026-0224` |
+| client_id | INTEGER | yes | Foreign key to clients.id |
+| warehouse_id | INTEGER | yes | Foreign key to warehouses.id |
+| dock_id | INTEGER | no | Foreign key to docks.id. Every demo booking has a dock |
+| service_id | INTEGER | yes | Foreign key to services.id |
+| slot_start | TEXT | yes | Start of the slot |
+| slot_end | TEXT | yes | End of the slot. It must not overlap another active booking on the same dock |
+| plate | TEXT | yes | Plate, 4 to 8 characters, only `A-Z` and `0-9`. Example: `HG2001` |
+| origin | TEXT | yes | Origin, 1 to 60 characters |
+| destination | TEXT | yes | Destination, 1 to 60 characters, different from the origin |
+| weight_kg | REAL | yes | 0.1 to 30000, at most one decimal |
+| status | TEXT | yes | See the booking states below |
+| created_at | TEXT | yes | Creation time |
+| checked_in_at | TEXT | no | Check-in time. Set for `CHECKED_IN`, `IN_SERVICE` and `COMPLETED` |
+| completed_at | TEXT | no | Completion time. Set only for `COMPLETED` |
+| note | TEXT | no | At most 200 characters. The rescheduled booking holds "Rescheduled to the current slot" |
 
-`fee`（港幣，最多兩位小數）只在資料表真有此欄時寫入。
+`fee` (Hong Kong dollars, at most two decimals) is written only when the table has that column.
 
-預約狀態只允許下列轉換，其餘拒絕：
+Only the transitions below are allowed; anything else is rejected:
 
-| 狀態 | 意義 | 可轉到 |
+| State | Meaning | Can move to |
 | --- | --- | --- |
-| REQUESTED | 已建立，尚未確認 | CONFIRMED、CANCELLED |
-| CONFIRMED | 已確認，等待到場 | CHECKED_IN、CANCELLED、NO_SHOW |
-| CHECKED_IN | 已簽到並取得排隊票 | IN_SERVICE、NO_SHOW |
-| IN_SERVICE | 作業中，月台為 BUSY | COMPLETED |
-| COMPLETED | 已完成 | — |
-| CANCELLED | 已取消。簽到之後不可取消 | — |
-| NO_SHOW | 超過寬限未到場 | — |
+| REQUESTED | Created, not confirmed yet | CONFIRMED, CANCELLED |
+| CONFIRMED | Confirmed, waiting for arrival | CHECKED_IN, CANCELLED, NO_SHOW |
+| CHECKED_IN | Checked in with a queue ticket | IN_SERVICE, NO_SHOW |
+| IN_SERVICE | A job is running, the dock is BUSY | COMPLETED |
+| COMPLETED | Finished | - |
+| CANCELLED | Cancelled; not allowed after check-in | - |
+| NO_SHOW | Grace period expired without arrival | - |
 
-準時完成：`completed_at` 不晚於 `slot_end` 加 15 分鐘。
+A booking is on time when `completed_at` is no later than `slot_end` plus 15 minutes.
 
 ### queue_tickets
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| appointment_id | INTEGER | 是 | 外鍵 → appointments.id。一筆預約最多一張未結束票（`WAITING`、`CALLED`、`IN_SERVICE`） |
-| number | TEXT | 是 | `QMMDD-NN`，例：`Q1204-08`。當日序號由簽到時間排序，每日從 01 起算 |
-| issued_at | TEXT | 是 | 發號時間，等於預約的 `checked_in_at` |
-| called_at | TEXT | 否 | 叫號時間。`CALLED` 之後才有 |
-| started_at | TEXT | 否 | 開始作業時間。`IN_SERVICE` 與 `DONE` 才有 |
-| closed_at | TEXT | 否 | 結束時間。`DONE` 等於 `completed_at`；`SKIPPED` 為跳過時間 |
-| status | TEXT | 是 | `WAITING`、`CALLED`、`IN_SERVICE`、`DONE`、`SKIPPED` |
+| id | INTEGER | yes | Primary key |
+| appointment_id | INTEGER | yes | Foreign key to appointments.id. A booking has at most one open ticket (`WAITING`, `CALLED`, `IN_SERVICE`) |
+| number | TEXT | yes | `QMMDD-NN`, example `Q1204-08`. The daily sequence follows check-in order and restarts at 01 every day |
+| issued_at | TEXT | yes | Issue time, equal to the booking's `checked_in_at` |
+| called_at | TEXT | no | Call time. Set from `CALLED` onwards |
+| started_at | TEXT | no | Work start time. Set for `IN_SERVICE` and `DONE` |
+| closed_at | TEXT | no | Closing time. For `DONE` it equals `completed_at`; for `SKIPPED` it is the skip time |
+| status | TEXT | yes | `WAITING`, `CALLED`, `IN_SERVICE`, `DONE` or `SKIPPED` |
 
-排隊狀態：`WAITING` → `CALLED` → `IN_SERVICE` → `DONE`。`WAITING` 或 `CALLED` 可轉為 `SKIPPED`。
+Queue states: `WAITING` to `CALLED` to `IN_SERVICE` to `DONE`. `WAITING` or `CALLED` may move to `SKIPPED`.
 
 ### notifications
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| appointment_id | INTEGER | 是 | 外鍵 → appointments.id |
-| kind | TEXT | 是 | `BOOKING_CONFIRMED`、`REMINDER`、`QUEUE_CALLED`、`NO_SHOW_WARNING`、`RESCHEDULED` |
-| channel | TEXT | 是 | `email`、`sms`、`in_app`。v1 示範只寫 `in_app` |
-| sent_at | TEXT | 是 | 寫入時間。不提供人工編輯 |
+| id | INTEGER | yes | Primary key |
+| appointment_id | INTEGER | yes | Foreign key to appointments.id |
+| kind | TEXT | yes | `BOOKING_CONFIRMED`, `REMINDER`, `QUEUE_CALLED`, `NO_SHOW_WARNING` or `RESCHEDULED` |
+| channel | TEXT | yes | `email`, `sms` or `in_app`. Version 1 writes `in_app` only |
+| sent_at | TEXT | yes | Write time. There is no manual editing |
 
 ### events
 
-| 欄位 | 型別 | 必填 | 說明 |
+| Column | Type | Required | Description |
 | --- | --- | --- | --- |
-| id | INTEGER | 是 | 主鍵 |
-| entity | TEXT | 是 | 對象類型：`appointment`、`queue_ticket`、`dock`，以及使用者管理的 `user` |
-| entity_id | INTEGER | 是 | 該對象的 id |
-| action | TEXT | 是 | 狀態名稱，或 `DOCK_ASSIGNED`、`RESCHEDULED` 這類動作代碼 |
-| actor | TEXT | 是 | 執行者姓名。示範資料為林國華（閘口）、黃美儀（月台）、何柏文（確認與改期） |
-| ts | TEXT | 是 | 發生時間 |
-| note | TEXT | 否 | 說明。例：指派月台 D1-1、閘口簽到、完成作業 |
+| id | INTEGER | yes | Primary key |
+| entity | TEXT | yes | Target type: `appointment`, `queue_ticket`, `dock`, and `user` for account management |
+| entity_id | INTEGER | yes | Id of that target |
+| action | TEXT | yes | A state name, or an action code such as `DOCK_ASSIGNED` or `RESCHEDULED` |
+| actor | TEXT | yes | Name of the person acting. The demo data uses Lam Kwok Wah (gate), Wong Mei Yee (dock) and Ho Pak Man (confirmation and reschedule) |
+| ts | TEXT | yes | Time of the change |
+| note | TEXT | no | Description. Examples: dock D1-1 assigned, gate check-in, work completed |
 
-此表只可新增。預約詳情的稽核軌跡是 `entity = 'appointment'` 且 `entity_id` 等於該預約，依 `ts`、`id` 排序。
+The table is append-only. The audit trail on an appointment page is every row with `entity = 'appointment'` and `entity_id` equal to that booking, ordered by `ts` and `id`.
 
-## 關聯
+## Relationships
 
-- 倉庫 1 對 N 月台、使用者、預約
-- 客戶 1 對 N 預約
-- 服務 1 對 N 預約
-- 月台 1 對 N 預約
-- 預約 1 對 0..1 張未結束排隊票，完成或跳過後仍保留該票
-- 預約 1 對 N 通知
-- 預約、排隊票、月台、使用者的變更各 1 對 N 事件
+- Warehouse 1 to N docks, users and bookings
+- Client 1 to N bookings
+- Service 1 to N bookings
+- Dock 1 to N bookings
+- Booking 1 to 0..1 open queue ticket; the ticket is kept after it is done or skipped
+- Booking 1 to N notifications
+- Changes to bookings, queue tickets, docks and users are each 1 to N events
