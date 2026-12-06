@@ -65,7 +65,7 @@
             <div class="rp-note">{{ completed }} of {{ total }} appointments completed</div>
         </div>
         <div class="rp-card">
-            <div class="rp-label">Average queue wait</div>
+            <div class="rp-label">Average wait</div>
             <div class="rp-value">{% if avg_wait is not none %}{{ avg_wait }}<small> min</small>{% else %}—{% endif %}</div>
             <div class="rp-note">Check-in to start of service</div>
         </div>
@@ -73,7 +73,7 @@
 
     <div class="rp-row">
         <div class="rp-card">
-            <div class="rp-title"><h2>Appointments by status</h2></div>
+            <div class="rp-title"><h2>Status distribution</h2></div>
             <table class="rp-table">
                 <thead>
                     <tr><th>Status</th><th class="rp-num">Count</th><th>Share</th></tr>

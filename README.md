@@ -2,318 +2,242 @@
 
 Logistics Management System for warehouse dock appointments and daily queue operations.
 
-## What It Does
+Harbour LMS replaces phone-based dock booking with a single web application: a client
+books a slot, the vehicle is checked in at the gate and receives a queue number, the
+operator calls it to a free dock, and every status change is appended to an audit trail
+that the reports are calculated from.
 
-Harbour LMS manages dock bookings and vehicle queues at warehouse loading bays. The system replaces phone-based scheduling with a centralized web application that tracks appointments from creation through completion.
+## Status
 
-**Core features**:
-- Appointment management with unique reference numbers
-- Gate check-in with daily queue tickets  
-- Real-time queue board (Waiting / Called / In Service)
-- Dock assignment and operation tracking
-- Automated notifications for key events
-- Dashboard metrics and operational reports
-- Complete audit trail for all state changes
-- Role-based access (Operator / Supervisor / Admin)
+| Area | State |
+| --- | --- |
+| Operations dashboard `/` | working |
+| Appointments list, detail, audit trail, state actions `/appointments` | working |
+| Reports `/reports` | working |
+| Queue board `/queue` | not implemented yet |
+| User management `/admin` | not implemented yet |
+
+Acceptance tests: 9 scenarios, 8 passing. `T-07` fails with a 404 because the queue
+board module has not been delivered.
+
+## Features
+
+- Booking management with unique references in the form `APT-YYYY-NNNN`
+- State machine with six actions: confirm, check in, start work, complete, no-show, cancel
+- Gate check-in that issues a daily queue ticket `QMMDD-NN` in the same transaction
+- Dock assignment restricted by warehouse, dock type and slot overlap
+- Append-only audit trail on every booking, including the queue ticket events
+- Notifications written on confirmation, queue call and no-show
+- Dashboard with today's bookings, queue length, dock utilisation and on-time rate
+- Reports with status distribution, completion per warehouse and average wait
+- Roles `OPERATOR`, `SUPERVISOR` and `ADMIN` exist in the data model; sign in and role
+  based routing are scheduled for a later version
 
 ## Requirements
 
-- Python 3.10 or higher
-- Modern web browser (Chrome, Firefox, Safari, Edge)
-- SQLite for development, PostgreSQL for production
+- Python 3.10 or newer
+- Flask 3
+- SQLite, included with the Python standard library
 
 ## Quick Start
 
-### Installation
-Clone the repository:
-```bash
-git clone https://github.com/your-org/COMP3500SEF-G20.git
-cd COMP3500SEF-G20
-```
-Create and activate virtual environment:
+Create and activate a virtual environment:
+
 ```bash
 python -m venv venv
 venv\Scripts\activate
+```
+
+On macOS and Linux:
+
+```bash
+python -m venv venv
 source venv/bin/activate
 ```
-Install dependencies:
+
+Install the dependency:
+
 ```bash
 pip install -r requirements.txt
 ```
-Initialize database with sample data:
+
+Create the database and fill the demo data:
+
 ```bash
 python db.py
 ```
-Run the application:
+
+Start the application:
+
 ```bash
 python app.py
 ```
-Open `http://localhost:5000` in your browser.
+
+Open `http://127.0.0.1:5000`.
+
+`python db.py` creates the schema and fills the demo data on the first run. Later runs
+keep the existing database. Use `python db.py --reset` to rebuild it from scratch, or
+`python db_seed.py` to rebuild and reseed in one step.
+
+## Routes
+
+| Page | URL |
+| --- | --- |
+| Operations dashboard | `/` |
+| Appointment list | `/appointments` |
+| Appointment detail and audit trail | `/appointments/<id>` |
+| Appointment actions | `/appointments/<id>/<action>` |
+| Reports | `/reports` |
+
+Appointment actions are `confirm`, `checkin`, `start`, `complete`, `noshow`, `cancel`
+and `dock`. Every action is a POST; anything outside the state machine is refused with a
+message and writes nothing.
 
 ## Project Structure
 
-    COMP3500SEF-G20/
-    ├── app.py                  Main application entry
-    ├── db.py                   Database schema and sample data
-    ├── requirements.txt        Python dependencies
-    ├── lms.db                  SQLite database (auto-generated)
-    ├── views/
-    │   ├── common.py          Shared utilities
-    │   ├── dashboard.py       Dashboard metrics
-    │   ├── appointments.py    Booking management
-    │   ├── reports.py         Analytics
-    │   └── queue.py           Queue operations (pending)
-    ├── templates/
-    │   ├── base.html          Base layout
-    │   ├── dashboard.html     Dashboard page
-    │   ├── appointments.html  Appointment list
-    │   ├── appointment.html   Appointment detail
-    │   └── reports.html       Reports page
-    ├── static/
-    │   └── app.css            Styles
-    ├── tests/
-    │   └── test_app.py        Acceptance tests (T-01 to T-09)
-    └── docs/
-        ├── requirements.md    Requirements specification
-        ├── design.md          Technical design
-        └── diagrams/          PlantUML diagrams
+```
+COMP3500SEF-G20/
+|-- app.py                  Application entry, blueprint registration, filters
+|-- db.py                   Schema, indexes, triggers, connection helpers
+|-- db_seed.py              Deterministic demo data
+|-- requirements.txt        Python dependencies
+|-- README.md               This file
+|-- STATUS.txt              Delivery notes
+|-- lms.db                  SQLite database, generated and not committed
+|-- views/
+|   |-- common.py           Connection, event writer, time helpers
+|   |-- appointments.py     List, detail, state actions, dock assignment
+|   |-- dashboard.py        Operations board metrics
+|   `-- reports.py          Status, completion and wait statistics
+|-- templates/
+|   |-- base.html           Shared layout, navigation and flash messages
+|   |-- dashboard.html      Operations board
+|   |-- appointments.html   Booking list with filters
+|   |-- appointment.html    Booking detail, actions, audit trail, notifications
+|   `-- reports.html        Report tables
+|-- static/
+|   `-- app.css             Shared stylesheet
+|-- tests/
+|   `-- test_app.py         Acceptance tests T-01 to T-09
+`-- docs/
+    |-- requirements.md     Functional and non-functional requirements
+    |-- design.md           Architecture, state machines, data model
+    |-- testing_guide.md    Test strategy and walkthrough
+    `-- diagrams/           PlantUML and Mermaid sources plus rendered images
+```
+
+`views/queue.py`, `views/admin.py`, `templates/queue.html` and `templates/admin.html`
+are not listed because they have not been delivered yet. Adding them needs one import
+and one `register_blueprint` call per module in `app.py`.
+
+## Data Model
+
+Nine tables: `warehouses`, `docks`, `services`, `clients`, `users`, `appointments`,
+`queue_tickets`, `notifications`, `events`.
+
+- Booking states: `REQUESTED`, `CONFIRMED`, `CHECKED_IN`, `IN_SERVICE`, `COMPLETED`,
+  `CANCELLED`, `NO_SHOW`
+- Queue states: `WAITING`, `CALLED`, `IN_SERVICE`, `DONE`, `SKIPPED`
+- Dock states: `FREE`, `BUSY`; dock types: `DRY`, `COLD`, `BULK`
+- Roles: `OPERATOR`, `SUPERVISOR`, `ADMIN`; account states: `ACTIVE`, `SUSPENDED`
+- Naming: reference `APT-YYYY-NNNN`, queue number `QMMDD-NN`, dock code `D1-2`,
+  warehouse code `HK-KC`
+
+`events` is append-only; database triggers reject `UPDATE` and `DELETE` on it. A partial
+unique index allows at most one open queue ticket per booking.
+
+`docs/diagrams/data_dictionary.md` documents every column and the demo content.
+
+## Demo Data
+
+`db_seed.py` uses a fixed random seed, so the same day produces the same rows on every
+machine.
+
+- 1 warehouse `HK-KC`, 6 docks: three dry, two cold chain, one bulk
+- 4 services with their own duration and dock type
+- 8 clients and 5 users, one of them suspended
+- 21 days of history and 14 days of upcoming bookings, Sundays skipped
+- A fixed scenario for today: completed work, two jobs in service, one called ticket,
+  three waiting tickets, one no-show, plus confirmed and requested bookings later
+- 302 bookings, 197 queue tickets, 466 notifications and 2625 audit events in total
 
 ## Running Tests
 
-Run all acceptance tests:
-```bash
-python -m unittest tests.test_app
-```
-Run specific test:
-```bash
-python -m unittest tests.test_app.T04_ConfirmAppointmentTest
-```
-Verbose output:
 ```bash
 python -m unittest tests.test_app -v
 ```
-Some tests require the complete Flask application and will skip gracefully if `app.py` is not yet available.
 
-## Sample Data
+Single scenario:
 
-The initial database includes:
-- 1 warehouse: HK-KC (Kowloon Central)
-- 2 docks: D1-1 (DRY), D1-2 (COLD)  
-- 2 services: Standard Unloading (45min), Cold Chain (60min)
-- 1 client: Pearl River Electronics
-- 2 users: Test Operator, Test Admin
-- 3 appointments in various states
-- 1 queue ticket in WAITING status
+```bash
+python -m unittest tests.test_app.T04_ConfirmAppointmentTest -v
+```
 
-## Usage
+`run_tests.py` runs the whole suite and exits non-zero on failure.
 
-### Operator Workflow
-**Confirm an appointment**:
-1. Navigate to Appointments (`/appointments`)
-2. Open appointment detail
-3. Click "Confirm" button
-4. System sends BOOKING_CONFIRMED notification
-**Check in vehicle at gate**:
-1. Open appointment detail
-2. Click "Check in" button  
-3. System generates queue ticket (e.g., Q1129-03)
-**Call next vehicle**:
-1. Navigate to Queue Board (`/queue`)
-2. Click "Call Next" button
-3. System calls earliest waiting vehicle
-**Start work**:
-1. Click "Start work" from queue board or appointment detail
-2. System marks dock as BUSY
-**Complete work**:
-1. Click "Complete work" button
-2. System records completion time and releases dock
-
-### Administrator Workflow
-**View system metrics**:
-- Open Dashboard (`/`) for today's stats
-**Manage users**:
-- Navigate to Admin (`/admin`)
-- Suspend or reactivate accounts
-**Generate reports**:
-- Navigate to Reports (`/reports`)
-- View status distribution, completion rates, wait times
+The tests create their own temporary database, so they never touch `lms.db`.
 
 ## Configuration
 
-### Database
-**Development**: Uses `lms.db` in project root (auto-created by `db.py`).
-**Production**: Set environment variable for PostgreSQL:
-```bash
-export DATABASE_URL="postgresql://user:password@localhost:5432/harbour_lms"
-python db.py  # Create schema
-python app.py
-```
-
-### Timezone
-Application uses Asia/Hong_Kong (UTC+8). To change, edit `HKT` constant:
-```python
-HKT = timezone(timedelta(hours=8))
-```
-
-### Grace Period
-On-time completion grace period is 15 minutes. To adjust, edit `GRACE_MINUTES` in `views/dashboard.py`.
+- `db.py` reads the database path from the `LMS_DB` environment variable and otherwise
+  uses `lms.db` next to the source files.
+- `app.py` reads `app.config['DATABASE']`, which defaults to `lms.db` relative to the
+  working directory. Start the application from the project folder.
+- Timestamps use `Asia/Hong_Kong`; the helper is `now_text()` in `views/common.py`.
+- The on-time grace period is 15 minutes, defined in `views/dashboard.py`.
 
 ## Troubleshooting
 
-### Database already exists
-Delete and recreate:
+Database in an unexpected state, rebuild it:
+
 ```bash
-rm lms.db
-python db.py
+python db.py --reset
 ```
 
-### Module import error
-Ensure virtual environment is activated:
-```bash
-source venv/bin/activate
-venv\Scripts\activate
-pip install -r requirements.txt
-```
+Port 5000 already in use:
 
-### Port already in use
-Change port in `app.py`:
-```python
-app.run(debug=True, port=5001)
-```
-Or kill the process:
 ```bash
 netstat -ano | findstr :5000
 taskkill /PID <process_id> /F
-
-lsof -ti:5000 | xargs kill -9
 ```
 
-### Test failures
-Ensure `app.py` exists and exports Flask app:
-```python
-app = Flask(__name__)
-# route definitions...
-
-if __name__ == '__main__':
-    app.run(debug=True)
-```
-
-### Database lock error (SQLite)
-SQLite serializes writes. For production, use PostgreSQL. For development, ensure only one process accesses the database.
-
-## Deployment
-
-### Production checklist
-- Set `DATABASE_URL` to PostgreSQL connection string
-- Run `db.py` on production database
-- Set `FLASK_ENV=production`
-- Configure Gunicorn with 4 workers
-- Set up Nginx reverse proxy with SSL
-- Configure firewall (ports 80, 443)
-- Set up automated backups
-
-### Gunicorn configuration
-Create `gunicorn_config.py`:
-```python
-bind = "127.0.0.1:8000"
-workers = 4
-worker_class = "sync"
-timeout = 120
-accesslog = "/var/log/harbour-lms/access.log"
-errorlog = "/var/log/harbour-lms/error.log"
-loglevel = "info"
-```
-
-Start:
-```bash
-gunicorn -c gunicorn_config.py app:app
-```
-
-### Nginx configuration
-```nginx
-server {
-    listen 80;
-    server_name harbour-lms.example.com;
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location /static {
-        alias /path/to/COMP3500SEF-G20/static;
-        expires 30d;
-    }
-}
-```
-
-## Development
-
-### Code style
-- Follow PEP 8
-- Use 4 spaces for indentation
-- Maximum line length: 100 characters
-- Descriptive names, minimal comments
-
-### Adding routes
-1. Create handler in appropriate view module
-2. Register blueprint in `app.py` if new
-3. Create template in `templates/`
-4. Add navigation link in `base.html`
-5. Write acceptance test
-
-### Schema changes
-1. Modify CREATE TABLE in `db.py`
-2. Delete `lms.db`
-3. Run `python db.py`
-4. Update affected queries
-5. Update tests
-
-## Git Workflow
+`ModuleNotFoundError: flask`, activate the virtual environment and reinstall:
 
 ```bash
-git checkout -b feature/appointment-operations
-git add views/appointments.py tests/test_app.py
-git commit -m "Implement appointment confirmation"
-git push -u origin feature/appointment-operations
+pip install -r requirements.txt
 ```
 
-One branch per module; merge to `main` only after the acceptance tests pass.
-
-## Pre-Submission Checklist
+`no such table: appointments`, the database was never created or is in the wrong folder:
 
 ```bash
-python -m unittest tests.test_app          # all 9 acceptance tests must pass
-rm lms.db && python db.py                  # rebuild the demo database from scratch
-python app.py                              # smoke-test the running app
-cd docs/diagrams && plantuml -tpng *.puml  # regenerate diagrams if sources changed
-git add . && git commit -m "Final verification" && git push
+python db.py
 ```
+
+The server prints `Database is locked` under heavy parallel writes. SQLite serialises
+writers by design; version 1 targets a single operator session.
 
 ## Team
 
-This project is coursework for COMP 3500 Software Engineering Fundamentals, Group 20.
+Coursework for COMP 3500SEF, Group 20. Module ownership follows the requirements
+document.
 
-**Members**:
-- Member A: Data layer, ER diagram
-- Member B: Appointment queries, list page
-- Member C: Appointment operations, detail page
-- Member D: Queue, admin, notifications
-- Member E: Dashboard, reports
-- Member F: Layout, styling
-- Member G: Testing, documentation
-
-## License
-
-Academic project. All rights reserved.
+| Member | Module | Files |
+| --- | --- | --- |
+| A | Database structure | `db.py`, `views/common.py`, ER diagram |
+| B | Appointment module | `views/appointments.py`, `templates/appointments.html`, `templates/appointment.html` |
+| C | Queue and accounts | `views/queue.py`, `templates/queue.html`, `views/admin.py`, `templates/admin.html` |
+| D | Dashboard and reports | `views/dashboard.py`, `views/reports.py`, `templates/dashboard.html`, `templates/reports.html` |
+| E | Demo data | `db_seed.py`, data dictionary |
+| F | Layout and styling | `templates/base.html`, `static/app.css` |
+| G | Entry, tests and delivery | `app.py`, `tests/test_app.py`, `docs/`, `README.md` |
 
 ## Documentation
 
-- `README.md` - This file
-- `docs/requirements.md` - Functional requirements (FR-01 to FR-07)
-- `docs/design.md` - Technical architecture
-- `docs/diagrams/` - PlantUML diagrams (state machines, ER, use cases, workflows)
-- `docs/testing_guide.md` - Testing methodology
+- `docs/requirements.md` functional requirements FR-01 to FR-07
+- `docs/design.md` layering, state machines, data model
+- `docs/testing_guide.md` test strategy and per-test walkthrough
+- `docs/diagrams/` use cases, state machines, ER diagram, data dictionary
 
-For questions, check the documentation or visit the GitHub repository issues page.
+## License
+
+Academic project for COMP 3500SEF. All rights reserved.
