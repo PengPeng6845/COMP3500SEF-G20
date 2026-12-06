@@ -1,16 +1,16 @@
 """
-db.py ── 資料庫結構 (Harbour LMS / COMP 3500SEF Group 20)
+db.py -- Database schema (Harbour LMS / COMP 3500SEF Group 20)
 
-依需求書 v3 分工「資料庫結構」：
-  1. 建表、欄位限制、外鍵、索引、觸發器（第 6 章 + 3.8 資料格式）
-  2. 連線與交易輔助函式
+Per requirements v3, this file is the "Database Structure" module:
+  1. Tables, column constraints, foreign keys, indexes, triggers (Chapter 6 + 3.8 formats)
+  2. Connection and transaction helper functions
 
-示範資料在 db_seed.py（另一個模組）；本檔只負責「結構」。
+Sample data lives in db_seed.py (a separate module); this file only defines the schema.
 
-用法：
-  python db.py                       # (重新)建立空的 lms.db 結構
+Usage:
+  python db.py                       # (re)create an empty lms.db schema
   from db import get_conn, transaction
-  LMS_DB=/path/to/x.db python db.py  # 以環境變數指定資料庫位置
+  LMS_DB=/path/to/x.db python db.py  # override the database path via env var
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ DB_PATH = os.environ.get(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "lms.db"),
 )
 
-# 列舉值（3.8.4）
+# Enumerated values (3.8.4)
 APPT_STATUSES = ("REQUESTED", "CONFIRMED", "CHECKED_IN", "IN_SERVICE",
                  "COMPLETED", "CANCELLED", "NO_SHOW")
 TICKET_STATUSES = ("WAITING", "CALLED", "IN_SERVICE", "DONE", "SKIPPED")
@@ -37,13 +37,13 @@ NOTIF_CHANNELS = ("email", "sms", "in_app")
 
 
 def _in(values):
-    """把 tuple 轉成 SQL 的 IN 清單字串：('A', 'B')。"""
+    """Turn a tuple into a SQL IN list string: ('A', 'B')."""
     return "(" + ", ".join("'%s'" % v for v in values) + ")"
 
 
-# ── 連線與交易輔助 ────────────────────────────────────────────────
+# -- Connection and transaction helpers -----------------------------------
 def get_conn():
-    """取得連線（每條連線都開啟外鍵約束，row 以 dict 方式存取）。"""
+    """Open a connection (foreign keys enabled, rows accessible like dicts)."""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -52,7 +52,7 @@ def get_conn():
 
 @contextmanager
 def transaction(conn):
-    """with transaction(conn) as c: ...  → 全部成功才 commit，例外則 rollback。"""
+    """with transaction(conn) as c: ...  -> commit on success, rollback on error."""
     try:
         yield conn
         conn.commit()
@@ -61,7 +61,7 @@ def transaction(conn):
         raise
 
 
-# ── 建表 ─────────────────────────────────────────────────────────
+# -- Tables --------------------------------------------------------------
 SCHEMA = f"""
 PRAGMA foreign_keys = ON;
 
@@ -165,7 +165,7 @@ CREATE TABLE events (
     note      TEXT
 );
 
--- 一般索引
+-- General indexes
 CREATE INDEX ix_appt_status  ON appointments(status);
 CREATE INDEX ix_appt_slot    ON appointments(slot_start);
 CREATE INDEX ix_appt_plate   ON appointments(plate);
@@ -174,12 +174,12 @@ CREATE INDEX ix_ticket_status ON queue_tickets(status);
 CREATE INDEX ix_events_entity ON events(entity, entity_id, ts);
 CREATE INDEX ix_notif_appt   ON notifications(appointment_id);
 
--- 一筆預約最多只能有一張「未結束」排隊票（WAITING / CALLED / IN_SERVICE）
+-- At most one OPEN queue ticket per appointment (WAITING / CALLED / IN_SERVICE)
 CREATE UNIQUE INDEX ux_ticket_open
     ON queue_tickets(appointment_id)
     WHERE status IN ('WAITING', 'CALLED', 'IN_SERVICE');
 
--- events 只可新增（3.7）：以觸發器擋掉 UPDATE / DELETE
+-- events is append-only (3.7): block UPDATE / DELETE via triggers
 CREATE TRIGGER trg_events_no_update
 BEFORE UPDATE ON events
 BEGIN
@@ -195,7 +195,7 @@ END;
 
 
 def init_db(verbose=True):
-    """(重新)建立資料庫結構（會先刪除舊檔）。示範資料請執行 db_seed.py。"""
+    """(Re)create the database schema (deletes any existing file). Run db_seed.py for sample data."""
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     conn = get_conn()
@@ -205,7 +205,7 @@ def init_db(verbose=True):
     finally:
         conn.close()
     if verbose:
-        print("資料庫結構已建立:", DB_PATH)
+        print("Database schema created:", DB_PATH)
 
 
 if __name__ == "__main__":
