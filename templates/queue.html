@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Queue board · Harbour LMS{% endblock %}
+{% block content %}
+<h1>Queue board</h1>
+
+{# 結構需符合 app.css：h1 後緊接一個 div，內含三個 section，每個以 h2 開頭 #}
+<div class="queue-columns">
+    {% set cols = [
+        ('WAITING', 'Waiting'),
+        ('CALLED', 'Called'),
+        ('IN_SERVICE', 'In service')
+    ] %}
+    {% for status, title in cols %}
+    <section aria-labelledby="col-{{ status }}">
+        <h2 id="col-{{ status }}">{{ title }} ({{ columns[status]|length }})</h2>
+
+        {% if status == 'WAITING' %}
+        <form method="post" action="{{ url_for('queue.call_next') }}" class="queue-callnext">
+            <button type="submit" {% if not columns['WAITING'] %}disabled{% endif %}>Call next</button>
+        </form>
+        {% endif %}
+
+        {% for t in columns[status] %}
+        <article class="queue-ticket">
+            <div class="queue-ticket-head">
+                <strong>{{ t.number }}</strong>
+                <span class="queue-badge queue-badge-{{ t.status|lower }}">{{ title }}</span>
+            </div>
+            <div>{{ t.plate }} &middot; {{ t.company or '-' }}</div>
+            <div class="queue-meta">
+                {{ t.service or '-' }} &middot;
+                {% if t.dock %}Dock {{ t.dock }}{% else %}No dock assigned{% endif %}
+                &middot; Checked in {{ t.issued_at[11:] }}
+            </div>
+            <div class="queue-actions">
+                {% for act, label in buttons[t.status] %}
+                <form method="post" action="{{ url_for('queue.ticket_action', ticket_id=t.id, action=act) }}">
+                    <button type="submit">{{ label }}</button>
+                </form>
+                {% endfor %}
+            </div>
+        </article>
+        {% else %}
+        <p class="queue-empty">No vehicles.</p>
+        {% endfor %}
+    </section>
+    {% endfor %}
+</div>
+
+<div class="queue-columns queue-lower">
+    <section aria-labelledby="docks-title">
+        <h2 id="docks-title">Docks</h2>
+        <table>
+            <thead>
+                <tr><th>Dock</th><th>Warehouse</th><th>Type</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for d in docks %}
+                <tr>
+                    <td>{{ d.code }}</td>
+                    <td>{{ d.warehouse }}</td>
+                    <td>{{ d.dock_type }}</td>
+                    <td>{{ 'Free' if d.status == 'FREE' else 'Busy' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">No docks configured.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    <section aria-labelledby="done-title">
+        <h2 id="done-title">Completed today</h2>
+        <p class="queue-done">{{ done_today }}</p>
+    </section>
+</div>
+
+<style>
+    .queue-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; align-items: start; }
+    .queue-lower { margin-top: 16px; }
+    .queue-ticket { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--page); }
+    .queue-ticket-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .queue-meta { color: var(--muted); font-size: 13px; }
+    .queue-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .queue-actions form { margin: 0; }
+    .queue-callnext { margin-bottom: 12px; }
+    .queue-empty { color: var(--muted); margin: 0; }
+    .queue-done { font-size: 32px; font-weight: 700; margin: 0; }
+    .queue-badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #e7f5ee; color: #174e36; }
+    .queue-badge-waiting { background: #fff4d6; color: #7a5200; }
+    .queue-badge-called { background: #e1effa; color: #174f7a; }
+    .queue-badge-in_service { background: #e7f5ee; color: #174e36; }
+    .queue-columns button { min-height: 36px; padding: 0 14px; border: 1px solid var(--blue); border-radius: 7px; background: var(--blue); color: white; font: inherit; font-weight: 600; cursor: pointer; }
+    .queue-columns button:disabled { opacity: .45; cursor: not-allowed; }
+    .queue-columns table { width: 100%; border-collapse: collapse; }
+    .queue-columns :is(th, td) { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+</style>
+{% endblock %}
