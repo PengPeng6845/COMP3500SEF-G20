@@ -1,27 +1,58 @@
 ========================================
-  HARBOUR LMS - MEMBER G DELIVERABLES
+  HARBOUR LMS - PROJECT STATUS
 ========================================
 
-STATUS: work in progress (not complete)
+UPDATED
+  Every number below was measured on the current working tree. Nothing is
+  copied from the specification.
 
-DELIVERED
-  tests/test_app.py           9 acceptance tests (T-01 to T-09)
-  docs/testing_guide.md       strategy, TestBase, per-test walkthrough
-  docs/requirements.md        FR-01..FR-07, NFR-01..NFR-07
-  docs/design.md              layers, state machines, data model
-  docs/diagrams/              11 PlantUML + 11 Mermaid sources
-  docs/diagrams/rendered/     22 PNG (markdown / report use)
+RUNNING
+  python db.py          creates the schema and fills the demo data on first
+                        run; later runs keep the existing database
+  python db.py --reset  rebuilds the database from scratch
+  python app.py         serves on http://127.0.0.1:5000
+  demo data             1 warehouse, 6 docks, 4 services, 8 clients, 5 users,
+                        302 bookings, 197 queue tickets, 466 notifications,
+                        2625 audit events
+
+WORKING
+  /                                  operations dashboard
+  /appointments                      list with status filter and keyword search
+  /appointments/<id>                 detail, dock assignment, audit trail,
+                                     notifications
+  /appointments/<id>/<action>        confirm, checkin, start, complete, noshow,
+                                     cancel, dock
+  /reports                           status distribution, completion rate,
+                                     average wait
 
 OPEN
-  app.py, db.py, views/common.py are missing -> the app does not start,
-  so 5 of 9 tests are skipped and 4 are SQL-only placeholders.
-  Nothing here can be verified end to end until A/B/C/D land their code.
+  /queue         404, views/queue.py and templates/queue.html are missing
+  /admin         404, views/admin.py and templates/admin.html are missing
+  Those two need one import and one register_blueprint call per module in
+  app.py once the files exist.
+
+TESTS
+  python -m unittest discover -s tests -t .
+
+  9 scenarios run, 8 pass, 1 fails, 0 skipped.
+
+  T-07 test_queue_board_shows_three_columns fails with 404 because /queue
+  does not exist yet. Every other scenario passes, including T-09.
+
+KNOWN GAPS
+  T-04, T-05, T-06 and T-08 change the database with raw SQL and never call
+  a route, so they cannot detect a broken view or a missing blueprint.
+
+  The tests build their own schema instead of using db.py. It has already
+  drifted: the test appointments table has no fee column, so schema changes
+  are never caught by the suite.
+
+  There is no .gitignore. __pycache__ and lms.db appear as untracked files
+  after every run; earlier revisions of this repository committed .pyc files
+  for that reason.
 
 NEXT
-  1. merge member A/B/C/D code
-  2. python run_tests.py  ->  expect 9 tests, 0 skipped
-  3. refresh the counts in this file from the real files
-
-NOTE
-  Earlier revisions of this file claimed "COMPLETE" and "293% of target".
-  Both were wrong: line counts were copied from docs, not measured.
+  1. Deliver views/queue.py, views/admin.py, templates/queue.html and
+     templates/admin.html.
+  2. Register both blueprints in app.py.
+  3. Run the suite again and expect 9 passed, 0 failed.
