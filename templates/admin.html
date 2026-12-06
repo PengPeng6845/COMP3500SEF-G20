@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Users · Harbour LMS{% endblock %}
+{% block content %}
+<h1>User management</h1>
+
+<section class="adm-card" aria-labelledby="roles-title">
+    <h2 id="roles-title">Roles</h2>
+    <ul class="adm-roles">
+        {% for role, n in role_counts.items() %}
+        <li><strong>{{ n }}</strong> {{ role }}</li>
+        {% endfor %}
+    </ul>
+</section>
+
+<section class="adm-card" aria-labelledby="users-title">
+    <h2 id="users-title">Users</h2>
+    <div class="adm-scroll">
+        <table>
+            <thead>
+                <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Warehouse</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>{{ u.name }}</td>
+                    <td>{{ u.email }}</td>
+                    <td>{{ u.role }}</td>
+                    <td>{{ u.warehouse or '-' }}</td>
+                    <td><span class="adm-badge adm-badge-{{ u.status|lower }}">{{ u.status }}</span></td>
+                    <td>
+                        {% if u.status == 'ACTIVE' %}
+                        <form method="post" action="{{ url_for('admin.change_status', user_id=u.id, action='suspend') }}">
+                            <button type="submit">Suspend</button>
+                        </form>
+                        {% else %}
+                        <form method="post" action="{{ url_for('admin.change_status', user_id=u.id, action='restore') }}">
+                            <button type="submit">Restore</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">No users yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<style>
+    .adm-card { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; min-width: 0; }
+    .adm-card h2 { font-size: 16px; margin: 0 0 12px; }
+    .adm-roles { display: flex; flex-wrap: wrap; gap: 8px 24px; list-style: none; margin: 0; padding: 0; }
+    .adm-roles strong { font-size: 24px; margin-right: 6px; }
+    .adm-scroll { overflow-x: auto; }
+    .adm-card table { width: 100%; min-width: 640px; border-collapse: collapse; }
+    .adm-card :is(th, td) { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .adm-card form { margin: 0; }
+    .adm-card button { min-height: 32px; padding: 0 12px; border: 1px solid var(--blue); border-radius: 7px; background: white; color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; }
+    .adm-badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+    .adm-badge-active { background: #e7f5ee; color: #174e36; }
+    .adm-badge-suspended { background: #fff0ed; color: #841e17; }
+</style>
+{% endblock %}
