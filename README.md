@@ -74,6 +74,11 @@ python app.py
 
 Open `http://127.0.0.1:5000`.
 
+On Windows `start.bat` does the three steps above in one go: it finds Python,
+creates the database when `lms.db` is missing, starts the server and opens the
+browser. Add `--no-browser` to skip the browser. Close the window or press
+Ctrl+C to stop the server.
+
 `python db.py` creates the schema and fills the demo data on the first run. Later runs
 keep the existing database. Use `python db.py --reset` to rebuild it from scratch, or
 `python db_seed.py` to rebuild and reseed in one step.
@@ -102,6 +107,7 @@ message and writes nothing.
 ```
 COMP3500SEF-G20/
 |-- app.py                  Application entry, blueprint registration, filters
+|-- start.bat               Windows launcher: database, server, browser
 |-- db.py                   Schema, indexes, triggers, connection helpers
 |-- db_seed.py              Deterministic demo data
 |-- requirements.txt        Python dependencies
