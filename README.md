@@ -13,12 +13,11 @@ that the reports are calculated from.
 | --- | --- |
 | Operations dashboard `/` | working |
 | Appointments list, detail, audit trail, state actions `/appointments` | working |
+| Queue board, call next, ticket actions `/queue` | working |
+| User management, suspend and restore `/admin` | working |
 | Reports `/reports` | working |
-| Queue board `/queue` | not implemented yet |
-| User management `/admin` | not implemented yet |
 
-Acceptance tests: 9 scenarios, 8 passing. `T-07` fails with a 404 because the queue
-board module has not been delivered.
+Acceptance tests: 9 scenarios, all passing.
 
 ## Features
 
@@ -87,6 +86,11 @@ keep the existing database. Use `python db.py --reset` to rebuild it from scratc
 | Appointment list | `/appointments` |
 | Appointment detail and audit trail | `/appointments/<id>` |
 | Appointment actions | `/appointments/<id>/<action>` |
+| Queue board | `/queue` |
+| Call next vehicle | `/queue/call-next` |
+| Queue ticket actions | `/queue/<id>/<action>` |
+| User management | `/admin` |
+| User actions | `/admin/<id>/<action>` |
 | Reports | `/reports` |
 
 Appointment actions are `confirm`, `checkin`, `start`, `complete`, `noshow`, `cancel`
@@ -107,6 +111,8 @@ COMP3500SEF-G20/
 |-- views/
 |   |-- common.py           Connection, event writer, time helpers
 |   |-- appointments.py     List, detail, state actions, dock assignment
+|   |-- queue.py            Queue board, call next, ticket actions
+|   |-- admin.py            User list, suspend and restore
 |   |-- dashboard.py        Operations board metrics
 |   `-- reports.py          Status, completion and wait statistics
 |-- templates/
@@ -114,6 +120,8 @@ COMP3500SEF-G20/
 |   |-- dashboard.html      Operations board
 |   |-- appointments.html   Booking list with filters
 |   |-- appointment.html    Booking detail, actions, audit trail, notifications
+|   |-- queue.html          Queue board with three columns
+|   |-- admin.html          User management
 |   `-- reports.html        Report tables
 |-- static/
 |   `-- app.css             Shared stylesheet
@@ -125,10 +133,6 @@ COMP3500SEF-G20/
     |-- testing_guide.md    Test strategy and walkthrough
     `-- diagrams/           PlantUML and Mermaid sources plus rendered images
 ```
-
-`views/queue.py`, `views/admin.py`, `templates/queue.html` and `templates/admin.html`
-are not listed because they have not been delivered yet. Adding them needs one import
-and one `register_blueprint` call per module in `app.py`.
 
 ## Data Model
 

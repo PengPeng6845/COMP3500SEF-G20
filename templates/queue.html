@@ -2,8 +2,6 @@
 {% block title %}Queue board · Harbour LMS{% endblock %}
 {% block content %}
 <h1>Queue board</h1>
-
-{# 結構需符合 app.css：h1 後緊接一個 div，內含三個 section，每個以 h2 開頭 #}
 <div class="queue-columns">
     {% set cols = [
         ('WAITING', 'Waiting'),
@@ -25,6 +23,9 @@
             <div class="queue-ticket-head">
                 <strong>{{ t.number }}</strong>
                 <span class="queue-badge queue-badge-{{ t.status|lower }}">{{ title }}</span>
+            </div>
+            <div class="queue-ref">
+                <a href="{{ url_for('appointments.detail', appointment_id=t.appointment_id) }}">{{ t.ref }}</a>
             </div>
             <div>{{ t.plate }} &middot; {{ t.company or '-' }}</div>
             <div class="queue-meta">
@@ -79,6 +80,9 @@
     .queue-lower { margin-top: 16px; }
     .queue-ticket { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--page); }
     .queue-ticket-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .queue-ref { margin: 2px 0 4px; font-size: 13px; }
+    .queue-ref a { font-family: ui-monospace, Consolas, monospace; font-weight: 600; text-decoration: none; }
+    .queue-ref a:hover { text-decoration: underline; }
     .queue-meta { color: var(--muted); font-size: 13px; }
     .queue-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .queue-actions form { margin: 0; }

@@ -4,10 +4,12 @@ app = Flask(__name__)
 app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
 app.config['DATABASE'] = 'lms.db'
 
-from views import dashboard, appointments, common, reports
+from views import dashboard, appointments, common, reports, queue, admin
 
 app.register_blueprint(dashboard.bp)
 app.register_blueprint(appointments.bp)
+app.register_blueprint(queue.bp)
+app.register_blueprint(admin.bp)
 app.register_blueprint(reports.bp)
 
 common.init_app(app)

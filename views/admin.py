@@ -1,7 +1,3 @@
-"""角色 C：使用者管理（/admin）。
-
-負責 FR-07.1、FR-07.2，對應驗收 T-08。
-"""
 import sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, url_for
@@ -10,11 +6,10 @@ from .common import get_db, log_event, now_text
 
 bp = Blueprint("admin", __name__)
 
-ACTOR = "ADMIN"  # v1 沒有登入，執行者以固定角色代替
+ACTOR = "ADMIN"
 
 ROLES = ("OPERATOR", "SUPERVISOR", "ADMIN")
 
-# 動作 -> (來源狀態, 目標狀態)
 STATUS_ACTIONS = {
     "suspend": ("ACTIVE", "SUSPENDED"),
     "restore": ("SUSPENDED", "ACTIVE"),
@@ -54,7 +49,6 @@ def change_status(user_id, action):
         return redirect(url_for("admin.index"))
 
     try:
-        # 條件式更新：狀態已被改過則影響 0 列
         cur = db.execute(
             "UPDATE users SET status = ? WHERE id = ? AND status = ?",
             (target, user_id, source),

@@ -22,22 +22,30 @@ WORKING
                                      notifications
   /appointments/<id>/<action>        confirm, checkin, start, complete, noshow,
                                      cancel, dock
+  /queue                             three column board, dock status, count of
+                                     jobs completed today
+  /queue/call-next                   calls the earliest waiting ticket
+  /queue/<id>/<action>               call, start, skip, done
+  /admin                             user list, role counts, suspend, restore
   /reports                           status distribution, completion rate,
                                      average wait
 
 OPEN
-  /queue         404, views/queue.py and templates/queue.html are missing
-  /admin         404, views/admin.py and templates/admin.html are missing
-  Those two need one import and one register_blueprint call per module in
-  app.py once the files exist.
+  No page is missing. Every route listed above returns 200.
 
 TESTS
   python -m unittest discover -s tests -t .
 
-  9 scenarios run, 8 pass, 1 fails, 0 skipped.
+  9 scenarios run, 9 pass, 0 fail, 0 skipped.
+  python run_tests.py exits 0.
 
-  T-07 test_queue_board_shows_three_columns fails with 404 because /queue
-  does not exist yet. Every other scenario passes, including T-09.
+VERIFIED BY HAND
+  Queue flow: call-next turns the earliest waiting ticket into CALLED and
+  writes one QUEUE_CALLED notification; start moves the ticket, the booking
+  and the dock together; done writes completed_at and frees the dock.
+  A done request on a WAITING ticket is refused and changes nothing.
+  Admin: suspend and restore change the account and append a user event.
+  The appointment page shows the queue events in its audit trail.
 
 KNOWN GAPS
   T-04, T-05, T-06 and T-08 change the database with raw SQL and never call
@@ -48,11 +56,10 @@ KNOWN GAPS
   are never caught by the suite.
 
   There is no .gitignore. __pycache__ and lms.db appear as untracked files
-  after every run; earlier revisions of this repository committed .pyc files
-  for that reason.
+  after every run.
 
 NEXT
-  1. Deliver views/queue.py, views/admin.py, templates/queue.html and
-     templates/admin.html.
-  2. Register both blueprints in app.py.
-  3. Run the suite again and expect 9 passed, 0 failed.
+  1. Project report, maximum 1000 words, GitHub link on the first line,
+     due 2026-12-08.
+  2. Individual logbook, due 2026-12-08.
+  3. Presentation video, 15 to 25 minutes.
