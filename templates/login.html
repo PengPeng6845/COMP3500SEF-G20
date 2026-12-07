@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · Harbour LMS</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="auth-page">
+    <main class="auth-card">
+        <div class="auth-brand">
+            <span class="site-mark" aria-hidden="true">HL</span>
+            <span>Harbour LMS</span>
+        </div>
+        <h1>Sign in</h1>
+        <p>Use your Harbour LMS username to continue.</p>
+
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="flash flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+        {% endfor %}
+
+        <form method="post" action="{{ url_for('login') }}">
+            <input type="hidden" name="next" value="{{ request.form.get('next', request.args.get('next', '')) }}">
+            <div class="auth-field">
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" value="{{ username or '' }}" autocomplete="username" required autofocus>
+            </div>
+            <div class="auth-field">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit">Sign in</button>
+        </form>
+        <p class="auth-hint">Demo account credentials are listed in README.md.</p>
+    </main>
+</body>
+</html>

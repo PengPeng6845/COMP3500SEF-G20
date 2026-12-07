@@ -2,7 +2,7 @@ import sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, url_for
 
-from .common import current_role, get_db, log_event, now_text
+from .common import current_actor, get_db, log_event, now_text
 
 bp = Blueprint("queue", __name__)
 
@@ -102,7 +102,7 @@ def _apply(db, ticket_id, action):
             db.rollback()
             return False, "This ticket was just changed by someone else. Refresh the board."
         log_event(
-            db, "queue_ticket", ticket_id, target, current_role(), ts,
+            db, "queue_ticket", ticket_id, target, current_actor(), ts,
             EVENT_NOTES[action].format(n=number),
         )
 
@@ -126,11 +126,11 @@ def _apply(db, ticket_id, action):
                 db.rollback()
                 return False, "The dock was just taken. Refresh the board."
             log_event(
-                db, "appointment", appt_id, "IN_SERVICE", current_role(), ts,
+                db, "appointment", appt_id, "IN_SERVICE", current_actor(), ts,
                 "Work started on dock {} with ticket {}".format(dock_code, number),
             )
             log_event(
-                db, "dock", dock_id, "BUSY", current_role(), ts,
+                db, "dock", dock_id, "BUSY", current_actor(), ts,
                 "Dock {} started work for ticket {}".format(dock_code, number),
             )
 
@@ -144,7 +144,7 @@ def _apply(db, ticket_id, action):
                 db.rollback()
                 return False, "The appointment is not in IN_SERVICE state."
             log_event(
-                db, "appointment", appt_id, "COMPLETED", current_role(), ts,
+                db, "appointment", appt_id, "COMPLETED", current_actor(), ts,
                 "Work completed for ticket {}".format(number),
             )
             if dock_id is not None:
@@ -154,7 +154,7 @@ def _apply(db, ticket_id, action):
                 )
                 if cur.rowcount:
                     log_event(
-                        db, "dock", dock_id, "FREE", current_role(), ts,
+                        db, "dock", dock_id, "FREE", current_actor(), ts,
                         "Dock {} released by ticket {}".format(dock_code, number),
                     )
 

@@ -21,15 +21,15 @@
                 <span class="site-mark" aria-hidden="true">HL</span>
                 <span>Harbour LMS</span>
             </a>
-            <form class="role-switch" method="post" action="{{ url_for('switch_role') }}">
-                <label for="role">Role</label>
-                <select id="role" name="role">
-                    {% for role in roles %}
-                    <option value="{{ role }}" {% if role == current_role %}selected{% endif %}>{{ role_labels[role] }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit">Switch</button>
-            </form>
+            <div class="account">
+                <div class="account-identity">
+                    <span class="account-name">{{ current_user.name }}</span>
+                    <span class="account-role">{{ role_labels[current_user.role] }}</span>
+                </div>
+                <form method="post" action="{{ url_for('logout') }}">
+                    <button type="submit">Sign out</button>
+                </form>
+            </div>
             <nav aria-label="Main navigation">
                 {% for section, href, label, allowed_roles in sections if current_role in allowed_roles %}
                 <a href="{{ href }}"

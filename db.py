@@ -90,6 +90,14 @@ CREATE TABLE clients (
 CREATE TABLE users (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     name         TEXT NOT NULL,
+    username     TEXT NOT NULL UNIQUE
+                 CHECK (
+                     username = lower(username)
+                     AND length(username) BETWEEN 3 AND 40
+                     AND username NOT GLOB '*[^a-z0-9._-]*'
+                     AND username NOT GLOB '.*'
+                     AND username NOT GLOB '*.'
+                 ),
     email        TEXT NOT NULL UNIQUE
                  CHECK (
                      email = lower(email)
@@ -100,6 +108,7 @@ CREATE TABLE users (
                      AND email NOT GLOB '@*'
                      AND email NOT GLOB '*@'
                  ),
+    password_hash TEXT NOT NULL,
     role         TEXT NOT NULL CHECK (role IN {_in(USER_ROLES)}),
     warehouse_id INTEGER REFERENCES warehouses(id),
     status       TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN {_in(USER_STATUSES)})

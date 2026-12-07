@@ -7,8 +7,11 @@ from datetime import datetime, timedelta, timezone
 import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
+from werkzeug.security import generate_password_hash
+
 
 HKT = timezone(timedelta(hours=8))
+TEST_PASSWORD = "testpass123"
 
 
 def now_text():
@@ -33,6 +36,8 @@ class TestBase(unittest.TestCase):
             app.config['TESTING'] = True
             app.config['DATABASE'] = self.db_path
             self.client = app.test_client()
+            with self.client.session_transaction() as sess:
+                sess['user_id'] = self.supervisor_id
         except ImportError:
             self.client = None
     
@@ -87,7 +92,9 @@ class TestBase(unittest.TestCase):
             CREATE TABLE users (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
+                username TEXT NOT NULL UNIQUE,
                 email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
                 role TEXT NOT NULL CHECK(role IN ('OPERATOR', 'SUPERVISOR', 'ADMIN')),
                 warehouse_id INTEGER,
                 status TEXT NOT NULL CHECK(status IN ('ACTIVE', 'SUSPENDED')),
@@ -202,14 +209,25 @@ class TestBase(unittest.TestCase):
         client_id = cursor.lastrowid
         
         cursor.execute(
-            "INSERT INTO users (name, email, role, warehouse_id, status) VALUES (?, ?, ?, ?, ?)",
-            ("Test Operator", "operator@test.local", "OPERATOR", wh_id, "ACTIVE")
+            "INSERT INTO users (username, name, email, password_hash, role, warehouse_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("operator", "Test Operator", "operator@test.local", generate_password_hash(TEST_PASSWORD), "OPERATOR", wh_id, "ACTIVE")
         )
         op_id = cursor.lastrowid
-        
+
         cursor.execute(
-            "INSERT INTO users (name, email, role, warehouse_id, status) VALUES (?, ?, ?, ?, ?)",
-            ("Test Admin", "admin@test.local", "ADMIN", wh_id, "ACTIVE")
+            "INSERT INTO users (username, name, email, password_hash, role, warehouse_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("supervisor", "Test Supervisor", "supervisor@test.local", generate_password_hash(TEST_PASSWORD), "SUPERVISOR", wh_id, "ACTIVE")
+        )
+        supervisor_id = cursor.lastrowid
+
+        cursor.execute(
+            "INSERT INTO users (username, name, email, password_hash, role, warehouse_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("admin", "Test Admin", "admin@test.local", generate_password_hash(TEST_PASSWORD), "ADMIN", wh_id, "ACTIVE")
+        )
+
+        cursor.execute(
+            "INSERT INTO users (username, name, email, password_hash, role, warehouse_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("suspended", "Suspended User", "suspended@test.local", generate_password_hash(TEST_PASSWORD), "OPERATOR", wh_id, "SUSPENDED")
         )
         
         slot_start = datetime.now(HKT).replace(hour=10, minute=0, second=0, microsecond=0)
@@ -278,6 +296,7 @@ class TestBase(unittest.TestCase):
         self.service2_id = service2_id
         self.client_id = client_id
         self.op_id = op_id
+        self.supervisor_id = supervisor_id
 
 
 class T01_DashboardTest(TestBase):
@@ -513,24 +532,65 @@ class T10_StartRequiresCallTest(TestBase):
         self.assertEqual(ticket["status"], "WAITING")
 
 
-class T11_RoleAccessTest(TestBase):
+class T11_LoginRoleAccessTest(TestBase):
 
-    def test_role_switch_controls_admin_and_reports(self):
+    def setUp(self):
+        super().setUp()
+        if self.client is not None:
+            with self.client.session_transaction() as sess:
+                sess.clear()
+
+    def login(self, username, password=TEST_PASSWORD):
+        return self.client.post('/login', data={'username': username, 'password': password})
+
+    def test_login_page_is_public(self):
+        if self.client is None:
+            self.skipTest("Flask app not available")
+        self.assertEqual(self.client.get('/login').status_code, 200)
+
+    def test_anonymous_is_redirected_to_login(self):
+        if self.client is None:
+            self.skipTest("Flask app not available")
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login', response.headers['Location'])
+
+    def test_operator_login_controls_admin_and_reports(self):
         if self.client is None:
             self.skipTest("Flask app not available")
 
-        self.assertEqual(self.client.get('/admin').status_code, 403)
-        self.assertEqual(self.client.get('/reports').status_code, 200)
-
-        response = self.client.post('/switch-role', data={'role': 'ADMIN'})
+        response = self.login('operator')
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.client.get('/admin').status_code, 200)
-
-        self.client.post('/switch-role', data={'role': 'OPERATOR'})
         self.assertEqual(self.client.get('/reports').status_code, 403)
+        self.assertEqual(self.client.get('/admin').status_code, 403)
+
         page = self.client.get('/').data.decode('utf-8')
         self.assertNotIn('Reports', page)
         self.assertNotIn('User management', page)
+
+    def test_admin_login_can_open_admin(self):
+        if self.client is None:
+            self.skipTest("Flask app not available")
+
+        self.assertEqual(self.login('admin').status_code, 302)
+        self.assertEqual(self.client.get('/admin').status_code, 200)
+        self.assertIn('User management', self.client.get('/admin').data.decode('utf-8'))
+
+    def test_bad_password_and_suspended_account_are_rejected(self):
+        if self.client is None:
+            self.skipTest("Flask app not available")
+
+        self.assertEqual(self.login('operator', 'wrong-password').status_code, 401)
+        self.assertEqual(self.login('suspended').status_code, 401)
+
+    def test_logout_clears_session(self):
+        if self.client is None:
+            self.skipTest("Flask app not available")
+
+        self.assertEqual(self.login('supervisor').status_code, 302)
+        self.assertEqual(self.client.get('/reports').status_code, 200)
+        self.assertEqual(self.client.post('/logout').status_code, 302)
+        self.assertEqual(self.client.get('/').status_code, 302)
 
 
 if __name__ == '__main__':

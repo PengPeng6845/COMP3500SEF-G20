@@ -151,7 +151,7 @@ All database queries use parameterized statements. Template names match route na
 
 ## Known Limitations (v1)
 
-**No authentication or password validation**: Role switching demonstration only (v1.1)
+**Account sign-in**: Username/password sign-in with server-side session and hashed passwords (Flask-Login/CSRF hardening is future work)
 **Single warehouse only**: Schema supports multiple, logic assumes one (v1.1)
 **Queue wait estimate based on position**: Not per-dock history (v1.1)
 **SQLite for development**: Sequential writes suitable for 50 users (use PostgreSQL for production)

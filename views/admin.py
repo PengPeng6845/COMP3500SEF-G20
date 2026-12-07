@@ -2,7 +2,7 @@ import sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, url_for
 
-from .common import ROLES, current_role, get_db, log_event, now_text, role_required
+from .common import ROLES, current_actor, get_db, log_event, now_text, role_required
 
 bp = Blueprint("admin", __name__)
 
@@ -58,7 +58,7 @@ def change_status(user_id, action):
                 "error",
             )
             return redirect(url_for("admin.index"))
-        log_event(db, "user", user_id, target, current_role(), now_text(), user["name"])
+        log_event(db, "user", user_id, target, current_actor(), now_text(), user["name"])
         db.commit()
     except sqlite3.Error:
         db.rollback()

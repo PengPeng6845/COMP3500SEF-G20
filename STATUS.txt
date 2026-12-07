@@ -16,7 +16,10 @@ RUNNING
                         2625 audit events
 
 WORKING
-  /                                  operations dashboard
+  /login                             username + password sign-in; suspended accounts
+                                     are rejected
+  /logout                            clears the session
+  /                                  operations dashboard (signed-in users)
   /appointments                      list with status filter and keyword search
   /appointments/<id>                 detail, dock assignment, audit trail,
                                      notifications
@@ -27,18 +30,19 @@ WORKING
   /queue/call-next                   calls the earliest waiting ticket
   /queue/<id>/<action>               call, start, skip, done
   /admin                             user list, role counts, suspend, restore
-                                     (ADMIN only; switch role in the header)
+                                     (ADMIN account only)
   /reports                           status distribution, completion rate,
-                                     average wait (SUPERVISOR/ADMIN)
+                                     average wait (SUPERVISOR or ADMIN account)
 
 OPEN
   No page is missing. Every route returns 200 for a role allowed to use it;
-  /admin requires ADMIN and /reports requires SUPERVISOR or ADMIN.
+  unauthenticated requests redirect to /login, /admin requires ADMIN and
+  /reports requires SUPERVISOR or ADMIN.
 
 TESTS
   python -m unittest discover -s tests -t .
 
-  11 scenarios run, 11 pass, 0 fail, 0 skipped.
+  16 tests run, 16 pass, 0 fail, 0 skipped.
   python run_tests.py exits 0.
 
 VERIFIED BY HAND
@@ -48,6 +52,10 @@ VERIFIED BY HAND
   A done request on a WAITING ticket is refused and changes nothing.
   Admin: suspend and restore change the account and append a user event.
   The appointment page shows the queue events in its audit trail.
+  Auth: anonymous pages redirect to /login; operator accounts cannot open
+  /admin or /reports; supervisor accounts can open /reports but not /admin;
+  admin accounts can open /admin; bad passwords and suspended accounts are
+  rejected; logout clears the session.
 
 KNOWN GAPS
   T-04, T-05, T-06 and T-08 change the database with raw SQL and never call

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from .common import current_role, get_db, log_event
+from .common import current_actor, get_db, log_event
 
 bp = Blueprint("appointments", __name__, url_prefix="/appointments")
 
@@ -78,7 +78,7 @@ def normalise_plate(text):
 
 
 def actor_name():
-    return current_role()
+    return current_actor()
 
 
 def write_event(db, entity, entity_id, action, note=""):

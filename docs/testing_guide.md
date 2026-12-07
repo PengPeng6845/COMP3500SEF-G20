@@ -37,7 +37,7 @@ Each test inherits these fixtures from TestBase:
 **Docks**: `self.dock1_id` (D1-1 DRY), `self.dock2_id` (D1-2 COLD)  
 **Services**: `self.service1_id` (Standard), `self.service2_id` (Cold Chain)  
 **Client**: `self.client_id` (Pearl River Electronics)  
-**Users**: `self.op_id` (Test Operator)  
+**Users**: `self.op_id` (Test Operator), `self.supervisor_id` (Test Supervisor); test accounts `operator`, `supervisor`, `admin`, `suspended`, all password `testpass123`  
 **Appointments**: `self.appt1_id` (REQUESTED), `self.appt2_id` (CONFIRMED), `self.appt3_id` (CHECKED_IN)
 
 ## Acceptance Tests
@@ -72,8 +72,8 @@ Supervisor opens reports page. Expected: HTTP 200, page contains "Status distrib
 ### T-10: Start Rejected Until Ticket Is Called
 Operator opens a CHECKED_IN appointment whose queue ticket is still WAITING and tries to start work. Expected: POST returns 302, the detail page no longer offers "Start work", the appointment stays CHECKED_IN and the ticket stays WAITING. Verification by page content and database queries.
 
-### T-11: Role Switch Controls Admin and Reports
-Default role is SUPERVISOR. Expected: `/admin` returns 403 and `/reports` returns 200. After `POST /switch-role` with ADMIN, `/admin` returns 200. After switching to OPERATOR, `/reports` returns 403 and the dashboard no longer links to Reports or User management. Verification by response status and page content.
+### T-11: Account Login Controls Admin and Reports
+The login page is public; anonymous pages redirect to `/login?next=...`. An OPERATOR can use the dashboard, appointments and queue board, but `/reports` and `/admin` return 403. An ADMIN can open `/admin`. A bad password and a suspended account both return 401. Logout clears the session.
 
 ## Running Tests
 
@@ -93,7 +93,7 @@ Output:
 test_dashboard_displays_metrics ... ok
 test_filter_by_status ... ok
 ...
-Ran 11 tests in 2.158s
+Ran 16 tests in 13.4s
 OK
 ```
 
@@ -119,8 +119,7 @@ Tests that require Flask application check for `app.py` availability:
 if self.client is None:
     self.skipTest("Flask app not available")
 ```
-Skipped tests do not fail the suite but indicate incomplete implementation.
-Example output:
+The current suite has Flask installed and reports 0 skipped. The guard remains for environments where `app.py` or Flask is unavailable.
 
 ## Coverage Analysis
 
@@ -182,11 +181,13 @@ After automated tests pass, verify these scenarios manually:
 - Assign dock with time slot conflict (should reject)
 - Cancel appointment after check-in (should reject)
 
-### Roles
-- Default role SUPERVISOR sees Dashboard, Appointments, Queue board and Reports, but not User management
-- Switch to OPERATOR: Reports and User management links disappear; `/reports` returns 403
-- Switch to ADMIN: User management appears and `/admin` returns 200
-- POST `/switch-role` with an unknown role returns 400
+### Authentication and roles
+- Anonymous `/` redirects to `/login?next=...`
+- `operator1` / `gate1234` signs in and sees Dashboard, Appointments and Queue board only
+- `supervisor` / `super1234` can open Reports
+- `admin` / `admin1234` can open User management
+- `old` / `old1234` is suspended and gets 401
+- Sign out clears the session and returns to `/login`
 
 ### UI responsiveness
 - Desktop view (1920×1080)

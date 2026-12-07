@@ -17,7 +17,7 @@ that the reports are calculated from.
 | User management, suspend and restore `/admin` | working |
 | Reports `/reports` | working |
 
-Acceptance tests: 11 scenarios, all passing.
+Acceptance tests: 16 tests covering T-01 to T-11, all passing.
 
 ## Features
 
@@ -29,9 +29,8 @@ Acceptance tests: 11 scenarios, all passing.
 - Notifications written on confirmation, queue call and no-show
 - Dashboard with today's bookings, queue length, dock utilisation and on-time rate
 - Reports with status distribution, completion per warehouse and average wait
-- Roles `OPERATOR`, `SUPERVISOR` and `ADMIN` can be switched in the header; navigation
-  and the admin/report routes are filtered by the selected role. Sign-in is not implemented
-  in v1, so the role switch is a fixed-role simulation.
+- Account sign-in for `OPERATOR`, `SUPERVISOR` and `ADMIN`; the role comes from the
+  signed-in user record, and navigation plus the admin/report routes are filtered by it.
 
 ## Requirements
 
@@ -73,7 +72,23 @@ Start the application:
 python app.py
 ```
 
-Open `http://127.0.0.1:5000`.
+Open `http://127.0.0.1:5000`. The app redirects to `/login`; sign in with one of the
+demo accounts below.
+
+### Demo accounts
+
+| Role | Username | Password |
+| --- | --- | --- |
+| Warehouse operator (gate) | `operator1` | `gate1234` |
+| Warehouse operator (dock) | `operator2` | `dock1234` |
+| Supervisor | `supervisor` | `super1234` |
+| Administrator | `admin` | `admin1234` |
+| Suspended account (cannot sign in) | `old` | `old1234` |
+
+The demo passwords are generated with `generate_password_hash()` in `db_seed.py`; the
+database stores only the hash, never the plain password. Usernames are separate from the
+contact email address. Change the demo accounts in `db_seed.py` and run
+`python db.py --reset` to rebuild them.
 
 On Windows `start.bat` does the three steps above in one go: it finds Python,
 creates the database when `lms.db` is missing, starts the server and opens the

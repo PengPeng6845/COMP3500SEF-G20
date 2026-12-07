@@ -2,7 +2,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
-from flask import abort, current_app, g, session
+from flask import abort, current_app, g, redirect, request, session, url_for
 
 HKT = timezone(timedelta(hours=8))
 
@@ -12,11 +12,20 @@ ROLE_LABELS = {
     "SUPERVISOR": "Supervisor",
     "ADMIN": "Administrator",
 }
-DEFAULT_ROLE = "SUPERVISOR"
+
+
+def current_user():
+    return g.get("user")
 
 
 def current_role():
-    return session.get("role", DEFAULT_ROLE)
+    user = current_user()
+    return user["role"] if user is not None else None
+
+
+def current_actor():
+    user = current_user()
+    return user["name"] if user is not None else "system"
 
 
 def role_required(*allowed):
@@ -60,13 +69,33 @@ def init_app(app):
     app.teardown_appcontext(close_db)
 
     @app.before_request
-    def ensure_role():
-        if session.get("role") not in ROLES:
-            session["role"] = DEFAULT_ROLE
+    def load_logged_in_user():
+        g.user = None
+        user_id = session.get("user_id")
+        if user_id is None:
+            return None
+        user = get_db().execute(
+            "SELECT id, name, email, role, status FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        if user is None or user["status"] != "ACTIVE":
+            session.clear()
+            return None
+        g.user = user
+        return None
+
+    @app.before_request
+    def require_login():
+        if request.endpoint in ("login", "static"):
+            return None
+        if g.get("user") is None:
+            return redirect(url_for("login", next=request.full_path))
+        return None
 
     @app.context_processor
-    def inject_roles():
+    def inject_user():
         return {
+            "current_user": current_user(),
             "current_role": current_role(),
             "roles": ROLES,
             "role_labels": ROLE_LABELS,

@@ -4,6 +4,8 @@ import random
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from werkzeug.security import generate_password_hash
+
 HK = timezone(timedelta(hours=8))
 SEED = 350020
 
@@ -32,11 +34,11 @@ CLIENTS = [
     ("Cheng Wai Yin", "Tuen Mun Building Supplies", "Ms. Cheng", "6127 5503"),
 ]
 USERS = [
-    ("Lam Kwok Wah", "gate.operator@hk-kc.example", "OPERATOR", "ACTIVE"),
-    ("Wong Mei Yee", "dock.operator@hk-kc.example", "OPERATOR", "ACTIVE"),
-    ("Ho Pak Man", "supervisor@hk-kc.example", "SUPERVISOR", "ACTIVE"),
-    ("Cheung Nga Lam", "admin@hk-kc.example", "ADMIN", "ACTIVE"),
-    ("Chan Wing Hong", "old.account@hk-kc.example", "OPERATOR", "SUSPENDED"),
+    ("operator1", "operator1", "gate.operator@hk-kc.example", "OPERATOR", "ACTIVE", "gate1234"),
+    ("operator2", "operator2", "dock.operator@hk-kc.example", "OPERATOR", "ACTIVE", "dock1234"),
+    ("supervisor", "supervisor", "supervisor@hk-kc.example", "SUPERVISOR", "ACTIVE", "super1234"),
+    ("admin", "admin", "admin@hk-kc.example", "ADMIN", "ACTIVE", "admin1234"),
+    ("old", "old", "old.account@hk-kc.example", "OPERATOR", "SUSPENDED", "old1234"),
 ]
 TODAY_PLAN = [
     ("D1-1", 0, "HG2001", "Standard Unloading", "07:40", "08:00", "COMPLETED", "DONE", ""),
@@ -64,8 +66,8 @@ PLACES = [
     "Kwun Tong",
     "Sha Tin",
 ]
-GATE, DOCK_OP, SUPER = "Lam Kwok Wah", "Wong Mei Yee", "Ho Pak Man"
-ADMIN = "Cheung Nga Lam"
+GATE, DOCK_OP, SUPER = "operator1", "operator2", "supervisor"
+ADMIN = "admin"
 
 
 def hong_kong_today():
@@ -150,10 +152,12 @@ def _masters(ctx):
             "contact": contact,
             "phone": phone,
         }))
-    for name, email, role, status in USERS:
+    for username, name, email, role, status, password in USERS:
         user_id = _insert(conn, "users", {
+            "username": username,
             "name": name,
             "email": email,
+            "password_hash": generate_password_hash(password),
             "role": role,
             "warehouse_id": wh,
             "status": status,

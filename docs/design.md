@@ -131,14 +131,17 @@ All user input validated server-side:
 - Status values checked against enumeration
 - Cross-entity references validated (dock belongs to warehouse)
 
-### Authentication (v1.1)
-v1 has no password. The role is chosen from the header and stored in the session, which is a fixed-role simulation. Full authentication deferred to v1.1:
-- Password hashing with bcrypt
-- Session management with Flask-Login
-- CSRF protection on all POST routes
+### Authentication
+The v1 build now uses account sign-in:
+- Users sign in with username and password; the database stores only a Werkzeug password hash
+- Flask session stores the user id; `current_user()` reloads the account on every request
+- Suspended accounts are rejected and unauthenticated pages redirect to `/login`
+- Role comes from `users.role`; there is no in-app role switch
+
+Future hardening: Flask-Login, bcrypt and CSRF protection.
 
 ### Authorization
-Three roles with distinct permissions. Navigation links and routes are filtered by the role held in the session; a disallowed route returns 403.
+Three roles with distinct permissions. Roles come from `users.role`; navigation and routes are filtered by the signed-in user's role, and a disallowed route returns 403.
 
 | Role       | Can Access |
 | OPERATOR   | Dashboard, appointments and queue board; no reports, no user management |

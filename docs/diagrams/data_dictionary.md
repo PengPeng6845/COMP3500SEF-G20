@@ -23,7 +23,7 @@ Randomness comes only from `random.Random(350020)`; the global `random` module i
 | Docks | 6: `D1-1` `D1-2` `D1-3` DRY, `D1-4` `D1-5` COLD, `D1-6` BULK. A dock running a job is `BUSY`, the others are `FREE` |
 | Services | Standard Unloading 45 min / DRY, Express Cross-dock 30 min / DRY, Cold Chain Unloading 60 min / COLD, Bulk Palletizing 90 min / BULK |
 | Clients | 8 companies, listed below |
-| Users | Gate operator Lam Kwok Wah, dock operator Wong Mei Yee, supervisor Ho Pak Man and administrator Cheung Nga Lam, all `ACTIVE`. A fifth operator, Chan Wing Hong, is `SUSPENDED` and has one `SUSPENDED` event |
+| Users | Gate operator `operator1`, dock operator `operator2`, supervisor `supervisor` and administrator `admin`, all `ACTIVE`. A fifth operator, `old`, is `SUSPENDED` and has one `SUSPENDED` event |
 | History | 21 days before today. Sundays are skipped; on every other day each dock has one job at 08:30 and one at 13:30 |
 | Future | 14 days after today. Sundays are skipped; on every other day each dock has one job at 10:00, with status `REQUESTED` or `CONFIRMED` |
 | Today | The 14 fixed rows below; no randomness is used |
@@ -120,12 +120,16 @@ Version 1 uses a single warehouse.
 | --- | --- | --- | --- |
 | id | INTEGER | yes | Primary key |
 | name | TEXT | yes | Display name, also written to `events.actor` |
-| email | TEXT | yes | Lower case, unique, at most 120 characters. Example: `gate.operator@hk-kc.example` |
+| username | TEXT | yes | Lower case, unique sign-in name, 3–40 characters; letters, digits, `.`, `_` and `-` |
+| email | TEXT | yes | Contact address, lower case, unique, at most 120 characters. Not used for sign-in |
+| password_hash | TEXT | yes | Werkzeug password hash; the plain password is never stored |
 | role | TEXT | yes | `OPERATOR`, `SUPERVISOR` or `ADMIN` |
 | warehouse_id | INTEGER | yes | Foreign key to warehouses.id |
 | status | TEXT | yes | `ACTIVE` or `SUSPENDED`. Suspend and reactivate are done by the administrator and written to events |
 
-Version 1 stores no password; login arrives in v1.1. Chan Wing Hong is `SUSPENDED` and the other four are `ACTIVE`. The suspension event was written by Cheung Nga Lam.
+Each demo account signs in at `/login` with its username and password; the application
+stores only the Werkzeug password hash. `old` is `SUSPENDED` and cannot sign
+in; the other four are `ACTIVE`. The suspension event was written by `admin`.
 
 ### appointments
 
@@ -198,7 +202,7 @@ Queue states: `WAITING` to `CALLED` to `IN_SERVICE` to `DONE`. `WAITING` or `CAL
 | entity | TEXT | yes | Target type: `appointment`, `queue_ticket`, `dock`, and `user` for account management |
 | entity_id | INTEGER | yes | Id of that target |
 | action | TEXT | yes | A state name, or an action code such as `DOCK_ASSIGNED` or `RESCHEDULED` |
-| actor | TEXT | yes | Name of the person acting. The demo data uses Lam Kwok Wah (gate), Wong Mei Yee (dock) and Ho Pak Man (confirmation and reschedule) |
+| actor | TEXT | yes | Name of the person acting. The demo data uses `operator1` (gate), `operator2` (dock) and `supervisor` (confirmation and reschedule) |
 | ts | TEXT | yes | Time of the change |
 | note | TEXT | no | Description. Examples: dock D1-1 assigned, gate check-in, work completed |
 
