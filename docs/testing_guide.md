@@ -8,7 +8,7 @@ This document describes the testing strategy, test structure, and execution proc
 
 We use a simplified test pyramid focused on integration tests with database operations. Unit tests for domain logic are future work.
 
-Integration Tests (T-01 to T-09)
+Integration Tests (T-01 to T-11)
 Route handlers with test database
 
 **Unit Tests**: Domain layer business rules (future work)  
@@ -69,6 +69,12 @@ Administrator suspends active operator account. Expected: User status changes fr
 ### T-09: Reports Display Statistics
 Supervisor opens reports page. Expected: HTTP 200, page contains "Status distribution", "Completion rate", "Average wait". Verification by string presence.
 
+### T-10: Start Rejected Until Ticket Is Called
+Operator opens a CHECKED_IN appointment whose queue ticket is still WAITING and tries to start work. Expected: POST returns 302, the detail page no longer offers "Start work", the appointment stays CHECKED_IN and the ticket stays WAITING. Verification by page content and database queries.
+
+### T-11: Role Switch Controls Admin and Reports
+Default role is SUPERVISOR. Expected: `/admin` returns 403 and `/reports` returns 200. After `POST /switch-role` with ADMIN, `/admin` returns 200. After switching to OPERATOR, `/reports` returns 403 and the dashboard no longer links to Reports or User management. Verification by response status and page content.
+
 ## Running Tests
 
 ### All tests
@@ -87,7 +93,7 @@ Output:
 test_dashboard_displays_metrics ... ok
 test_filter_by_status ... ok
 ...
-Ran 9 tests in 0.234s
+Ran 11 tests in 2.158s
 OK
 ```
 
@@ -175,6 +181,12 @@ After automated tests pass, verify these scenarios manually:
 - Assign dock with wrong type (should reject)
 - Assign dock with time slot conflict (should reject)
 - Cancel appointment after check-in (should reject)
+
+### Roles
+- Default role SUPERVISOR sees Dashboard, Appointments, Queue board and Reports, but not User management
+- Switch to OPERATOR: Reports and User management links disappear; `/reports` returns 403
+- Switch to ADMIN: User management appears and `/admin` returns 200
+- POST `/switch-role` with an unknown role returns 400
 
 ### UI responsiveness
 - Desktop view (1920×1080)

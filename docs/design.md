@@ -69,7 +69,7 @@ WAITING ──> CALLED ──> IN_SERVICE ──> DONE
 **Docks**: Loading bays with type constraints (DRY/COLD/BULK)
 **Services**: Work types with duration and dock type requirements
 **Clients**: Customers who make appointments
-**Users**: Operators and administrators with role-based access
+**Users**: Operators, supervisors and administrators with role-based access
 **Appointments**: Bookings linking client, service, dock, and time slot
 **Queue Tickets**: Day-scoped queue numbers issued at check-in
 **Notifications**: Delivery records (v1: in-app only)
@@ -132,17 +132,18 @@ All user input validated server-side:
 - Cross-entity references validated (dock belongs to warehouse)
 
 ### Authentication (v1.1)
-v1 uses role switching for demonstration. Full authentication deferred to v1.1:
+v1 has no password. The role is chosen from the header and stored in the session, which is a fixed-role simulation. Full authentication deferred to v1.1:
 - Password hashing with bcrypt
 - Session management with Flask-Login
 - CSRF protection on all POST routes
 
 ### Authorization
-Three roles with distinct permissions:
-| Role     | Can Access |
-| CLIENT   | Own appointments, queue status (read-only) |
-| OPERATOR | All appointments, check-in, dock assignment, queue operations |
-| ADMIN    | User management, system-wide reports |
+Three roles with distinct permissions. Navigation links and routes are filtered by the role held in the session; a disallowed route returns 403.
+
+| Role       | Can Access |
+| OPERATOR   | Dashboard, appointments and queue board; no reports, no user management |
+| SUPERVISOR | Everything an operator can do, plus reports |
+| ADMIN      | Everything above, plus user management and account control |
 
 ### Performance Requirements
 | Metric             | Target       | Verification |
@@ -196,7 +197,7 @@ Test business rules without database or framework:
 
 ### Integration Tests (Application Layer)
 Test routes with in-memory SQLite:
-- T-01 to T-09 acceptance scenarios
+- T-01 to T-11 acceptance scenarios
 - Error handling and rollback
 - Concurrent state changes
 
