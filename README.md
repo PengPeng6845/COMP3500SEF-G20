@@ -11,6 +11,7 @@ that the reports are calculated from.
 
 | Area | State |
 | --- | --- |
+| Sign-in and sign-out `/login`, `/logout` | working |
 | Operations dashboard `/` | working |
 | Appointments list, detail, audit trail, state actions `/appointments` | working |
 | Queue board, call next, ticket actions `/queue` | working |
@@ -22,7 +23,8 @@ Acceptance tests: 16 tests covering T-01 to T-11, all passing.
 ## Features
 
 - Booking management with unique references in the form `APT-YYYY-NNNN`
-- State machine with six actions: confirm, check in, start work, complete, no-show, cancel
+- State machine with six actions (confirm, check in, start work, complete, no-show, cancel)
+  and nine legal transitions; every other transition is rejected
 - Gate check-in that issues a daily queue ticket `QMMDD-NN` in the same transaction
 - Dock assignment restricted by warehouse, dock type and slot overlap
 - Append-only audit trail on every booking, including the queue ticket events
@@ -103,6 +105,8 @@ keep the existing database. Use `python db.py --reset` to rebuild it from scratc
 
 | Page | URL |
 | --- | --- |
+| Sign in | `/login` (GET form, POST credentials) |
+| Sign out | `/logout` (POST) |
 | Operations dashboard | `/` |
 | Appointment list | `/appointments` |
 | Appointment detail and audit trail | `/appointments/<id>` |
@@ -122,11 +126,12 @@ message and writes nothing.
 
 ```
 COMP3500SEF-G20/
-|-- app.py                  Application entry, blueprint registration, filters
+|-- app.py                  Application entry, sign-in and sign-out, filters
 |-- start.bat               Windows launcher: database, server, browser
 |-- db.py                   Schema, indexes, triggers, connection helpers
 |-- db_seed.py              Deterministic demo data
 |-- requirements.txt        Python dependencies
+|-- .gitignore              Excludes lms.db, __pycache__ and virtual environments
 |-- README.md               This file
 |-- STATUS.txt              Delivery notes
 |-- lms.db                  SQLite database, generated and not committed
@@ -138,7 +143,8 @@ COMP3500SEF-G20/
 |   |-- dashboard.py        Operations board metrics
 |   `-- reports.py          Status, completion and wait statistics
 |-- templates/
-|   |-- base.html           Shared layout, navigation and flash messages
+|   |-- base.html           Shared layout, account panel, navigation, flash messages
+|   |-- login.html          Sign-in form
 |   |-- dashboard.html      Operations board
 |   |-- appointments.html   Booking list with filters
 |   |-- appointment.html    Booking detail, actions, audit trail, notifications
@@ -166,6 +172,7 @@ Nine tables: `warehouses`, `docks`, `services`, `clients`, `users`, `appointment
 - Queue states: `WAITING`, `CALLED`, `IN_SERVICE`, `DONE`, `SKIPPED`
 - Dock states: `FREE`, `BUSY`; dock types: `DRY`, `COLD`, `BULK`
 - Roles: `OPERATOR`, `SUPERVISOR`, `ADMIN`; account states: `ACTIVE`, `SUSPENDED`
+- Nine legal appointment transitions; every other transition is rejected in code and tested
 - Naming: reference `APT-YYYY-NNNN`, queue number `QMMDD-NN`, dock code `D1-2`,
   warehouse code `HK-KC`
 
