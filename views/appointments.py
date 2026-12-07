@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from .common import get_db, log_event
+from .common import current_role, get_db, log_event
 
 bp = Blueprint("appointments", __name__, url_prefix="/appointments")
 
@@ -78,7 +78,7 @@ def normalise_plate(text):
 
 
 def actor_name():
-    return session.get("role", "OPERATOR")
+    return current_role()
 
 
 def write_event(db, entity, entity_id, action, note=""):
@@ -118,8 +118,15 @@ def as_dict(row):
     return data
 
 
-def allowed_actions(status):
-    return [(action, label) for action, label, allowed, target in ACTIONS if status in allowed]
+def allowed_actions(status, ticket=None):
+    actions = []
+    for action, label, allowed, target in ACTIONS:
+        if status not in allowed:
+            continue
+        if action == "start" and (ticket is None or ticket["status"] != "CALLED"):
+            continue
+        actions.append((action, label))
+    return actions
 
 
 def open_ticket(db, appointment_id):
@@ -219,6 +226,12 @@ def start_work(db, appointment):
     ticket = open_ticket(db, appointment["id"])
     if ticket is None:
         raise ActionError("This appointment has no open queue ticket. Check the vehicle in first.")
+    if ticket["status"] != "CALLED":
+        raise ActionError(
+            "Ticket {} is {}. Call it to the dock before starting work.".format(
+                ticket["number"], ticket["status"].lower()
+            )
+        )
     claimed = db.execute(
         "UPDATE docks SET status = 'BUSY' WHERE id = ? AND status = 'FREE'",
         (appointment["dock_id"],),
@@ -227,7 +240,7 @@ def start_work(db, appointment):
         raise ActionError("Dock {} is already busy.".format(appointment["dock_code"]))
     change_status(db, appointment, "start")
     updated = db.execute(
-        "UPDATE queue_tickets SET status = 'IN_SERVICE', started_at = ? WHERE id = ? AND status IN ('WAITING', 'CALLED')",
+        "UPDATE queue_tickets SET status = 'IN_SERVICE', started_at = ? WHERE id = ? AND status = 'CALLED'",
         (now_text(), ticket["id"]),
     )
     if updated.rowcount == 0:
@@ -353,6 +366,7 @@ def perform(db, appointment, action):
         write_event(db, "appointment", appointment["id"], "NO_SHOW", note)
         write_notification(db, appointment["id"], "NO_SHOW_WARNING")
     elif action == "checkin":
+        db.execute("BEGIN IMMEDIATE")
         change_status(db, appointment, action)
         number = next_queue_number(db)
         cursor = db.execute(
@@ -446,7 +460,7 @@ def detail(appointment_id):
         notifications=notifications,
         ticket=ticket,
         docks=docks,
-        actions=allowed_actions(appointment["status"]),
+        actions=allowed_actions(appointment["status"], ticket),
         dock_editable=appointment["status"] in DOCK_EDITABLE,
     )
 

@@ -53,7 +53,9 @@
         <div class="dash-links">
             <a href="/queue">Queue board</a>
             <a href="{{ url_for('appointments.index') }}">Appointments</a>
+            {% if current_role in ('SUPERVISOR', 'ADMIN') %}
             <a href="{{ url_for('reports.index') }}">Reports</a>
+            {% endif %}
         </div>
     </div>
 

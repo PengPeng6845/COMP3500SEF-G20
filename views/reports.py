@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template
 
-from .common import get_db
+from .common import get_db, role_required
 
 bp = Blueprint("reports", __name__)
 
@@ -21,6 +21,7 @@ def _share(part, whole):
 
 
 @bp.route("/reports")
+@role_required("SUPERVISOR", "ADMIN")
 def index():
     db = get_db()
     counts = {

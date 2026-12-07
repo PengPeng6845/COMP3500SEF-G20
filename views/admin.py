@@ -2,13 +2,9 @@ import sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, url_for
 
-from .common import get_db, log_event, now_text
+from .common import ROLES, current_role, get_db, log_event, now_text, role_required
 
 bp = Blueprint("admin", __name__)
-
-ACTOR = "ADMIN"
-
-ROLES = ("OPERATOR", "SUPERVISOR", "ADMIN")
 
 STATUS_ACTIONS = {
     "suspend": ("ACTIVE", "SUSPENDED"),
@@ -17,6 +13,7 @@ STATUS_ACTIONS = {
 
 
 @bp.route("/admin")
+@role_required("ADMIN")
 def index():
     db = get_db()
     users = db.execute(
@@ -33,6 +30,7 @@ def index():
 
 
 @bp.post("/admin/<int:user_id>/<action>")
+@role_required("ADMIN")
 def change_status(user_id, action):
     rule = STATUS_ACTIONS.get(action)
     if rule is None:
@@ -60,7 +58,7 @@ def change_status(user_id, action):
                 "error",
             )
             return redirect(url_for("admin.index"))
-        log_event(db, "user", user_id, target, ACTOR, now_text(), user["name"])
+        log_event(db, "user", user_id, target, current_role(), now_text(), user["name"])
         db.commit()
     except sqlite3.Error:
         db.rollback()

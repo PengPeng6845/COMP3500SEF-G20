@@ -9,11 +9,11 @@
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     {% set sections = [
-        ('dashboard', '/', 'Dashboard'),
-        ('appointments', '/appointments', 'Appointments'),
-        ('queue', '/queue', 'Queue board'),
-        ('reports', '/reports', 'Reports'),
-        ('admin', '/admin', 'User management')
+        ('dashboard', '/', 'Dashboard', ('OPERATOR', 'SUPERVISOR', 'ADMIN')),
+        ('appointments', '/appointments', 'Appointments', ('OPERATOR', 'SUPERVISOR', 'ADMIN')),
+        ('queue', '/queue', 'Queue board', ('OPERATOR', 'SUPERVISOR', 'ADMIN')),
+        ('reports', '/reports', 'Reports', ('SUPERVISOR', 'ADMIN')),
+        ('admin', '/admin', 'User management', ('ADMIN',))
     ] %}
     <div class="site-layout">
         <header class="site-header">
@@ -21,8 +21,17 @@
                 <span class="site-mark" aria-hidden="true">HL</span>
                 <span>Harbour LMS</span>
             </a>
+            <form class="role-switch" method="post" action="{{ url_for('switch_role') }}">
+                <label for="role">Role</label>
+                <select id="role" name="role">
+                    {% for role in roles %}
+                    <option value="{{ role }}" {% if role == current_role %}selected{% endif %}>{{ role_labels[role] }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit">Switch</button>
+            </form>
             <nav aria-label="Main navigation">
-                {% for section, href, label in sections %}
+                {% for section, href, label, allowed_roles in sections if current_role in allowed_roles %}
                 <a href="{{ href }}"
                    {% if request.blueprint == section %}aria-current="location"{% endif %}>{{ label }}</a>
                 {% endfor %}

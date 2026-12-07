@@ -17,7 +17,7 @@ that the reports are calculated from.
 | User management, suspend and restore `/admin` | working |
 | Reports `/reports` | working |
 
-Acceptance tests: 9 scenarios, all passing.
+Acceptance tests: 11 scenarios, all passing.
 
 ## Features
 
@@ -29,8 +29,9 @@ Acceptance tests: 9 scenarios, all passing.
 - Notifications written on confirmation, queue call and no-show
 - Dashboard with today's bookings, queue length, dock utilisation and on-time rate
 - Reports with status distribution, completion per warehouse and average wait
-- Roles `OPERATOR`, `SUPERVISOR` and `ADMIN` exist in the data model; sign in and role
-  based routing are scheduled for a later version
+- Roles `OPERATOR`, `SUPERVISOR` and `ADMIN` can be switched in the header; navigation
+  and the admin/report routes are filtered by the selected role. Sign-in is not implemented
+  in v1, so the role switch is a fixed-role simulation.
 
 ## Requirements
 
@@ -132,7 +133,7 @@ COMP3500SEF-G20/
 |-- static/
 |   `-- app.css             Shared stylesheet
 |-- tests/
-|   `-- test_app.py         Acceptance tests T-01 to T-09
+|   `-- test_app.py         Acceptance tests T-01 to T-11
 `-- docs/
     |-- requirements.md     Functional and non-functional requirements
     |-- design.md           Architecture, state machines, data model
@@ -189,10 +190,10 @@ The tests create their own temporary database, so they never touch `lms.db`.
 
 ## Configuration
 
-- `db.py` reads the database path from the `LMS_DB` environment variable and otherwise
-  uses `lms.db` next to the source files.
-- `app.py` reads `app.config['DATABASE']`, which defaults to `lms.db` relative to the
-  working directory. Start the application from the project folder.
+- `db.py` and `app.py` both read the database path from `LMS_DB`, defaulting to
+  `lms.db` next to the source files.
+- `app.py` uses `LMS_SECRET_KEY` for session signing when set, otherwise a random
+  per-process key. Debug mode is off by default; set `LMS_DEBUG=1` for development.
 - Timestamps use `Asia/Hong_Kong`; the helper is `now_text()` in `views/common.py`.
 - The on-time grace period is 15 minutes, defined in `views/dashboard.py`.
 

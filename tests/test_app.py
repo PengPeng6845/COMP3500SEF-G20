@@ -490,5 +490,48 @@ class T09_ReportsTest(TestBase):
         self.assertIn("Average wait", data)
 
 
+class T10_StartRequiresCallTest(TestBase):
+
+    def test_start_is_rejected_until_ticket_is_called(self):
+        if self.client is None:
+            self.skipTest("Flask app not available")
+
+        response = self.client.post(f'/appointments/{self.appt3_id}/start')
+        self.assertEqual(response.status_code, 302)
+
+        page = self.client.get(f'/appointments/{self.appt3_id}').data.decode('utf-8')
+        self.assertNotIn("Start work", page)
+
+        appointment = self.conn.execute(
+            "SELECT status FROM appointments WHERE id = ?", (self.appt3_id,)
+        ).fetchone()
+        ticket = self.conn.execute(
+            "SELECT status FROM queue_tickets WHERE appointment_id = ? AND status IN ('WAITING','CALLED','IN_SERVICE')",
+            (self.appt3_id,),
+        ).fetchone()
+        self.assertEqual(appointment["status"], "CHECKED_IN")
+        self.assertEqual(ticket["status"], "WAITING")
+
+
+class T11_RoleAccessTest(TestBase):
+
+    def test_role_switch_controls_admin_and_reports(self):
+        if self.client is None:
+            self.skipTest("Flask app not available")
+
+        self.assertEqual(self.client.get('/admin').status_code, 403)
+        self.assertEqual(self.client.get('/reports').status_code, 200)
+
+        response = self.client.post('/switch-role', data={'role': 'ADMIN'})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get('/admin').status_code, 200)
+
+        self.client.post('/switch-role', data={'role': 'OPERATOR'})
+        self.assertEqual(self.client.get('/reports').status_code, 403)
+        page = self.client.get('/').data.decode('utf-8')
+        self.assertNotIn('Reports', page)
+        self.assertNotIn('User management', page)
+
+
 if __name__ == '__main__':
     unittest.main()

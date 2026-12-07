@@ -27,16 +27,18 @@ WORKING
   /queue/call-next                   calls the earliest waiting ticket
   /queue/<id>/<action>               call, start, skip, done
   /admin                             user list, role counts, suspend, restore
+                                     (ADMIN only; switch role in the header)
   /reports                           status distribution, completion rate,
-                                     average wait
+                                     average wait (SUPERVISOR/ADMIN)
 
 OPEN
-  No page is missing. Every route listed above returns 200.
+  No page is missing. Every route returns 200 for a role allowed to use it;
+  /admin requires ADMIN and /reports requires SUPERVISOR or ADMIN.
 
 TESTS
   python -m unittest discover -s tests -t .
 
-  9 scenarios run, 9 pass, 0 fail, 0 skipped.
+  11 scenarios run, 11 pass, 0 fail, 0 skipped.
   python run_tests.py exits 0.
 
 VERIFIED BY HAND
@@ -55,8 +57,8 @@ KNOWN GAPS
   drifted: the test appointments table has no fee column, so schema changes
   are never caught by the suite.
 
-  There is no .gitignore. __pycache__ and lms.db appear as untracked files
-  after every run.
+  .gitignore now excludes __pycache__, *.pyc and lms.db; this local copy is a
+  snapshot without .git, so it has no commit history of its own.
 
 NEXT
   1. Project report, maximum 1000 words, GitHub link on the first line,

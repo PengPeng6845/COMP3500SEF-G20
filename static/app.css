@@ -22,8 +22,13 @@ a { color: var(--blue); }
 .site-header nav { display: grid; gap: 6px; margin-top: 30px; }
 .site-header nav a { padding: 10px 12px; border-radius: 7px; color: #e7f2f2; font-weight: 600; text-decoration: none; }
 .site-header nav a:hover { background: #1e414b; }
-.site-header nav a[aria-current] { background: #28515a; color: white; box-shadow: inset 3px 0 #a6e8d5; }
+.site-header nav a[aria-current] { background: #28515a; color: white; }
 .site-header a:focus-visible { outline-color: #a6e8d5; }
+.role-switch { display: grid; gap: 6px; margin-top: 22px; padding: 10px 12px; border: 1px solid #2a4b55; border-radius: 8px; }
+.role-switch label { color: #b8d7d7; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.role-switch select, .role-switch button { width: 100%; min-height: 34px; border: 1px solid #3d616b; border-radius: 6px; padding: 5px 8px; background: #173842; color: #f2fbfb; font: inherit; }
+.role-switch button { cursor: pointer; border-color: #b8f0de; background: #b8f0de; color: #102a34; font-weight: 700; }
+.role-switch button:hover { background: #d8fff2; }
 .site-body { display: flex; flex-direction: column; min-width: 0; }
 .site-content, .site-footer { width: 100%; max-width: 1440px; margin-inline: auto; padding-inline: var(--gutter); }
 .site-content { flex: 1; min-width: 0; padding-block: 28px 38px; }

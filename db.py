@@ -77,14 +77,29 @@ CREATE TABLE clients (
     name    TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
     company TEXT NOT NULL CHECK (length(company) BETWEEN 1 AND 80),
     contact TEXT NOT NULL CHECK (length(contact) BETWEEN 1 AND 40),
-    phone   TEXT CHECK (phone IS NULL OR length(phone) BETWEEN 8 AND 20)
+    phone   TEXT CHECK (
+                phone IS NULL OR (
+                    length(phone) BETWEEN 8 AND 20
+                    AND phone NOT GLOB '*[^0-9 +()-]*'
+                    AND length(replace(replace(replace(replace(replace(
+                        phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')) >= 8
+                )
+            )
 );
 
 CREATE TABLE users (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     name         TEXT NOT NULL,
     email        TEXT NOT NULL UNIQUE
-                 CHECK (email = lower(email) AND email GLOB '*@*' AND length(email) <= 120),
+                 CHECK (
+                     email = lower(email)
+                     AND length(email) BETWEEN 3 AND 120
+                     AND email GLOB '*@*.*'
+                     AND email NOT GLOB '*[^a-z0-9._%+@-]*'
+                     AND email NOT GLOB '*@*@*'
+                     AND email NOT GLOB '@*'
+                     AND email NOT GLOB '*@'
+                 ),
     role         TEXT NOT NULL CHECK (role IN {_in(USER_ROLES)}),
     warehouse_id INTEGER REFERENCES warehouses(id),
     status       TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN {_in(USER_STATUSES)})
@@ -99,15 +114,21 @@ CREATE TABLE appointments (
     dock_id       INTEGER REFERENCES docks(id),
     service_id    INTEGER NOT NULL REFERENCES services(id),
     slot_start    TEXT NOT NULL
-                  CHECK (slot_start GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]'),
+                  CHECK (slot_start GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]'
+                         AND strftime('%Y-%m-%d %H:%M', slot_start) IS slot_start),
     slot_end      TEXT NOT NULL
-                  CHECK (slot_end GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]'),
+                  CHECK (slot_end GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]'
+                         AND strftime('%Y-%m-%d %H:%M', slot_end) IS slot_end),
     plate         TEXT NOT NULL
                   CHECK (plate NOT GLOB '*[^A-Z0-9]*' AND length(plate) BETWEEN 4 AND 8),
-    weight_kg     REAL CHECK (weight_kg IS NULL OR (weight_kg >= 0.1 AND weight_kg <= 30000)),
-    fee           REAL CHECK (fee IS NULL OR (fee >= 0 AND fee <= 999999)),
-    origin        TEXT,
-    destination   TEXT,
+    weight_kg     REAL NOT NULL
+                  CHECK (weight_kg > 0
+                         AND abs(weight_kg * 10 - round(weight_kg * 10)) < 0.000001),
+    fee           REAL NOT NULL
+                  CHECK (fee >= 0
+                         AND abs(fee * 100 - round(fee * 100)) < 0.000001),
+    origin        TEXT NOT NULL CHECK (length(trim(origin)) BETWEEN 1 AND 60),
+    destination   TEXT NOT NULL CHECK (length(trim(destination)) BETWEEN 1 AND 60),
     note          TEXT CHECK (note IS NULL OR length(note) <= 200),
     status        TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN {_in(APPT_STATUSES)}),
     created_at    TEXT NOT NULL,
