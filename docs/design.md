@@ -37,6 +37,7 @@ REQUESTED ──┬──> CONFIRMED ──┬──> CHECKED_IN ──> IN_SERV
 **Transition Rules**:
 - `REQUESTED → CONFIRMED`: Operator confirms booking
 - `CONFIRMED → CHECKED_IN`: Vehicle arrives at gate
+- `REQUESTED → CHECKED_IN`: Walk-in vehicle checks in without prior confirmation (FR-02 allows REQUESTED or CONFIRMED)
 - `CHECKED_IN → IN_SERVICE`: Work begins at assigned dock
 - `IN_SERVICE → COMPLETED`: Work finished, dock released
 - `CONFIRMED/CHECKED_IN → NO_SHOW`: Vehicle fails to arrive within grace period

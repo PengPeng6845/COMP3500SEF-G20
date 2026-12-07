@@ -159,7 +159,7 @@ Only the transitions below are allowed; anything else is rejected:
 
 | State | Meaning | Can move to |
 | --- | --- | --- |
-| REQUESTED | Created, not confirmed yet | CONFIRMED, CANCELLED |
+| REQUESTED | Created, not confirmed yet | CONFIRMED, CHECKED_IN, CANCELLED |
 | CONFIRMED | Confirmed, waiting for arrival | CHECKED_IN, CANCELLED, NO_SHOW |
 | CHECKED_IN | Checked in with a queue ticket | IN_SERVICE, NO_SHOW |
 | IN_SERVICE | A job is running, the dock is BUSY | COMPLETED |
